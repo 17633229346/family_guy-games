@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}
 :root{--ink:#19132d;--paper:#fff9e8;--mint:#63ffcb;--yellow:#ffe047}
-body{margin:0;background:linear-gradient(#16112ad9,#27164ce3),url(art/sky.png) center/cover fixed,var(--ink);color:var(--paper);font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0;background:linear-gradient(#16112ad9,#27164ce3),url(../levels/upside-down-street/art/sky.png) center/cover fixed,var(--ink);color:var(--paper);font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
 main{width:min(100% - 32px,1020px);margin:auto;padding:clamp(14px,4vh,48px) 0}
 button{color:inherit;font:inherit;cursor:pointer;font-weight:800;background:var(--ink);border:2px solid #ffffff69;padding:7px 14px;border-radius:7px}
 button:hover,button:focus-visible{border-color:var(--mint);outline:2px solid var(--ink)}
@@ -109,7 +109,7 @@ h3{background:var(--accent);color:var(--ink);padding:4px 10px;margin:8px 0}
   </div>
   <div id="entries"></div>
 </dialog>
-<script src="./src/enemies.js"></script>
+<script src="../levels/upside-down-street/src/enemies.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const tiers=['普通','黄金','棱彩']
@@ -359,7 +359,7 @@ function show(){
     button.className='card t'+c.tier
     button.setAttribute('aria-pressed','false')
     const [x,y,width,height]=poses[c.pose]
-    button.innerHTML=`<span class="art"><svg aria-hidden="true" viewBox="${poses[c.pose].join(' ')}" overflow="hidden"><clipPath id="cut${i}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath><image clip-path="url(#cut${i})" width="1254" height="1254" href="art/hero.png"/></svg></span>
+    button.innerHTML=`<span class="art"><svg aria-hidden="true" viewBox="${poses[c.pose].join(' ')}" overflow="hidden"><clipPath id="cut${i}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath><image clip-path="url(#cut${i})" width="1254" height="1254" href="../levels/upside-down-street/art/hero.png"/></svg></span>
       <span class="badge">${i+1} · ${tiers[c.tier]}</span><span class="kind">${c.kind==='属性'?'属性':'技能 · '+c.kind}</span>
       <span class="copy"><strong>${c.name}</strong>${c.effect}</span>`
     button.onclick=()=>{

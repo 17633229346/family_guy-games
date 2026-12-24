@@ -5,4 +5,7 @@ node_modules/
 /games/*/qa/*.png
 /games/*/qa/*.log
 /games/*/art/sound/*.dat
+/games/lengmian-junman/levels/upside-down-street/art/sound/*.dat
 /games/lengmian-junman/倒悬街区-离线试玩.html
+/games/lengmian-junman/preview.html
+/games/lengmian-junman/output/

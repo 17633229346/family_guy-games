@@ -9,7 +9,7 @@ const roads=[
   [4080,5550,535,[[4120,380,220],[4800,349,232]],[[0,4530],[4,4780],[3,5140],[1,4940,349]]]
 ]
 const floors=roads.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
-const cooldown={punch:2.8,kick:3.8,step:3.2}
+let cooldown,checkpoint=0
 const gain=[8,8,10,12,25]
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
 const held=new Set()
@@ -29,8 +29,15 @@ function reset(duel=false){
   boss=null
   mode='play';clock=elapsed=cam=freeze=shake=field=kills=0;started=false
   held.clear();fx=[];ghosts=[]
-  hero={x:210,y:554,dir:1,hp:100,energy:0,vy:0,ground:true,jumps:0,move:false,
+  if(!duel)checkpoint=0
+  kills=checkpoint
+  hero={...Combat.player(),x:210,y:554,dir:1,vy:0,ground:true,jumps:0,move:false,
     act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,haste:0,cd:{punch:0,kick:0,step:0}}
+  if(duel){
+    Object.assign(hero,Adventure.stats(run,kills))
+    hero.hp=hero.maxHp
+  }
+  cooldown=Combat.cooldown(hero)
   fruit=[[1600,305,1],[2310,300,0],[3040,330,0],[4270,320,0]].map(([x,y,t])=>({x,y,t}))
   if(duel)startBoss()
   else enter(0)
@@ -49,104 +56,15 @@ function label(x,y,text,color,size=28){
 function burst(x,y,color,r=42){
   fx.push({x,y,color,r,age:0,end:.24})
 }
-function walk(){return +held.has('right')-held.has('left')}
-function action(type,pose,time,travel,range,damage,lift=0,area=false){
-  const p=hero
-  p.act={type,pose,time,left:time,travel,range,damage,lift,area,hit:new Set()}
-  if(type==='hit')sfx('swing',damage>=22?1.15:1.65,.55)
-  else if(type==='upper'||type==='step')sfx('dash',1.4)
-  else sfx('swing',type==='kick'?.78:1.03)
-}
-function attack(){
-  const p=hero
-  if(walk())p.dir=walk()
-  const n=p.chain>0?p.combo:0
-  p.combo=(n+1)%5;p.chain=.62
-  action('hit',[8,9,10,9,10][n],n===4?.32:.19,n===4?46:22,n===4?155:122,gain[n],n===4?280:0)
-}
-function finishCharge(punch){
-  const p=hero,q=p.charge
-  p.charge=0;p.cd.kick=cooldown.kick
-  if(punch){
-    p.cd.punch=cooldown.punch
-    action('blast',13,.34,62,140+q*120,24+Math.round(q*36),400,true)
-    label(p.x,p.y-150,'蓄力冲击拳！',yellow)
-  }else action('kick',12,.34,145+125*q,123,20+Math.round(q*50),310)
-}
-function press(k){
-  if(mode!=='play')return
-  const p=hero
-  if(k==='field'&&(field||p.energy<100))return
-  started=true
-  if(k==='back'&&teeth){
-    p.x=teeth.x;p.y=teeth.y;p.dir=teeth.dir;p.stun=0;p.inv=.45
-    p.charge=0;p.vy=-440;p.ground=false;teeth=null
-    action('upper',11,.29,32,135,22,685,true);label(p.x,p.y-140,'回牙！',yellow)
-    return
-  }
-  if(p.stun>0)return
-  if(p.charge){
-    if(k==='punch'&&!p.cd.punch)finishCharge(true)
-    return
-  }
-  if(k==='field'){
-    sfx('boom',.72);sfx('spark',.78)
-    field=6;p.energy=0;shake=8;label(p.x,p.y-235,'动漫力场！',yellow,37)
-    return
-  }
-  if(k==='kick'&&p.act?.type==='punch'&&!p.cd.kick){
-    p.cd.kick=cooldown.kick;p.vy=230
-    action('air',12,.32,183,141,34,240);label(p.x,p.y-130,'凌空飞踢',yellow)
-    return
-  }
-  // A held basic attack must not lock out skills or platform jumps.
-  if(p.act?.type==='hit'){
-    if(k==='jump'&&p.jumps<2||k==='punch'&&!p.cd.punch||k==='kick'&&p.ground&&!p.cd.kick||k==='step'&&p.steps)p.act=null
-  }
-  if(p.act&&!(k==='punch'&&p.act.type==='upper'))return
-  if(k==='jump'&&p.jumps<2&&p.y>162){
-    sfx('swing',1.9,.6)
-    p.vy=-850;p.jumps++;p.ground=false
-    burst(p.x,p.y-5,'#fff',19)
-  }
-  if(k==='attack')attack()
-  if(k==='punch'&&!p.cd.punch){
-    p.cd.punch=cooldown.punch;p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
-    action('punch',13,.47,224,144,29,435)
-  }
-  if(k==='kick'&&!p.cd.kick&&p.ground)p.charge=.001
-  if(k==='step'&&p.steps>0){
-    if(walk())p.dir=walk()
-    p.steps--;p.cd.step=cooldown.step;p.inv=.25
-    action('step',13,.21,252,112,22,0,true)
-  }
-}
-function damage(d,dir,fall=false){
-  const p=hero
-  if(!fall&&(p.inv>0||mode!=='play'))return
-  sfx('hit',.68)
-  if(!fall)teeth={x:p.x,y:p.y,dir:-dir,life:2}
-  p.hp=max(0,p.hp-d);p.inv=1.12;p.stun=.24;p.knock=dir*420
-  p.vy=-230;p.ground=false;p.act=null;p.charge=p.chain=0
-  shake=8;label(p.x,p.y-122,'−'+d,'#ff6971');burst(p.x,p.y-66,'#ff5335')
-  if(!p.hp){mode='lost';syncSound()}
-}
-function gainEnergy(hard){
-  if(field||hero.energy===100)return
-  hero.energy=min(100,hero.energy+(hard?10:5))
-  if(hero.energy===100){
-    sfx('spark')
-    label(hero.x,hero.y-184,'力场就绪！',yellow)
-  }
-}
 function strike(a){
   if(boss)return hitBoss(a)
   const p=hero
   for(const e of enemies){
     const d=(e.x-p.x)*p.dir
     if(a.hit.has(e)||d>a.range||d<-(a.area?a.range:32)||e.y<p.y-161||e.y-e.h>p.y+8)continue
-    a.hit.add(e)
-    e.hp-=a.damage;e.flash=.12
+    if(!connect(a,e))continue
+    const amount=Math.round(a.damage*p.attack)
+    e.hp-=amount;e.flash=.12
     const hard=a.damage>=22
     if(a.hit.size===1)sfx(hard?'heavy':'hit',1+p.combo*.045)
     const dir=sign(e.x-p.x)
@@ -155,13 +73,12 @@ function strike(a){
     if(!e.prep||e.type<2||hard&&e.type!==4){
       e.prep=0;e.stun=hard?.27:.105
     }
-    gainEnergy(hard)
     shake=hard?7:3;freeze=hard?.055:.022
     burst(e.x-dir*18,e.y-e.h*.56,hard?yellow:'#fff',hard?65:38)
-    label(e.x+Math.random()*36-18,e.y-e.h-26,String(a.damage),hard?yellow:'#fff',hard?38:27)
+    label(e.x+Math.random()*36-18,e.y-e.h-26,String(amount),hard?yellow:'#fff',hard?38:27)
     if(a.type==='hit'&&a.damage===25)label(e.x+dir*60,e.y-87,'砰！','#ffac38',51)
     if(e.hp<=0){
-      kills++;burst(e.x,e.y-56,'#ff7359',86)
+      defeated();burst(e.x,e.y-56,'#ff7359',86)
       if(e.type===2||e.type===4)fruit.push({x:e.x,y:e.floor-49,t:0})
       if(e.type===3)label(e.x,e.y-157,'鼓舞解除！','#81ffd9')
     }
@@ -276,7 +193,7 @@ function step(dt){
       f.used=true
       sfx('pop',1.25)
       if(f.t)p.haste=6
-      else p.hp=min(100,p.hp+25)
+      else p.hp=min(p.maxHp,p.hp+25)
       label(p.x,p.y-146,f.t?'加速！':'生命 +25','#87ffb0')
     }
   }

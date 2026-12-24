@@ -3,6 +3,7 @@ const blastRadius=101,impactRadius=132
 let boss
 
 function startBoss(){
+  checkpoint=kills
   stage=3;cam=arenaLeft;cleared=false
   enemies=[];fruit=[];fx=[];shots=[];ghosts=[];teeth=null
   field=shake=freeze=0
@@ -19,11 +20,10 @@ function hitBoss(a){
   if(airborne()||b.hp<=0||a.hit.has(b))return
   const d=(b.x-p.x)*p.dir
   if(d>a.range+70||d<-(a.area?a.range+70:78)||p.y<arenaY-212)return
-  a.hit.add(b)
+  if(!connect(a,b))return
   sfx(a.damage>=22?'heavy':'hit',1+p.combo*.045)
-  const amount=Math.round(a.damage*(1-b.defense))
+  const amount=Math.round(a.damage*p.attack*(1-b.defense))
   b.hp=max(0,b.hp-amount);b.flash=.115
-  gainEnergy(a.damage>=22)
   shake=a.damage>=22?7:3;freeze=a.damage>=22?.048:.02
   burst(b.x-sign(b.x-p.x)*65,b.y-97,yellow,44)
   label(b.x,b.y-230,String(amount),b.rage?yellow:white,32)
@@ -35,7 +35,7 @@ function hitBoss(a){
     sfx('crow')
     burst(b.x,b.y-70,red,88)
   }else{
-    b.phase='defeated';b.t=0;b.bombs=[];kills++;shake=14
+    b.phase='defeated';b.t=0;b.bombs=[];defeated();shake=14
     sfx('boom',.8);sfx('crow',.72,.7)
     burst(b.x,b.y-115,yellow,140)
   }
@@ -52,7 +52,7 @@ function tickBoss(dt){
   b.t+=dt*(airborne()||b.phase==='defeated'||b.phase==='reveal'?1:b.rate)
   b.flash=max(0,b.flash-dt)
   if(b.phase==='defeated'){
-    if(b.t>.85){mode='won';syncSound()}
+    if(b.t>.85){mode='won';syncSound();if(!practice)send('win',kills,hero.hp)}
     return
   }
   if(b.rage&&b.hp<b.max){

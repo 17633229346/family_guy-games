@@ -47,7 +47,28 @@ const enemyFrames=[
 function boy(x,y,n,dir=1){
   const [u,v,w,h]=frames[n],s=.546
   move(x,y,0,dir*s,s)
-  c.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
+  if(run.hero==='lengmian-junman')c.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
+  else{
+    // Shared pose timing, distinct silhouettes for the two prototype fighters.
+    const flower=run.hero==='qiao-bu-re',coat=flower?'#30283b':'#576fdc'
+    const stride=n>=4&&n<=7?sin(n*PI/2)*46:n===3?32:12
+    const kick=n===12?118:0,reach=[8,9,10,11,13].includes(n)?94:0
+    for(const side of [-1,1]){
+      const foot=side*(stride+18)+(side>0?kick:0),top=side>0?-kick*.7:0
+      line([side*18,-106,foot,top-12],ink,39)
+      line([side*18,-106,foot,top-12],flower?'#657991':'#38304b',31)
+      oval(foot+6,top-10,26,12,white,ink,4)
+    }
+    oval(0,-139,51,61,coat,ink,5)
+    for(const side of [-1,1]){
+      const dx=side>0?58+reach:-48,dy=n===11?-254:-128-reach*.45
+      line([side*34,-164,dx,dy],ink,34);line([side*34,-164,dx,dy],coat,25)
+      oval(dx,dy,18,18,'#ffdaa6',ink,4)
+    }
+    const [cx,cy,size]=fighter.crop
+    c.save();oval(0,-229,62,62,white,ink,7);c.clip()
+    c.drawImage(art.portrait,cx,cy,size,size,-62,-291,124,124);c.restore()
+  }
   end()
 }
 function city(){
@@ -189,7 +210,7 @@ function monsters(){
     oval(0,0,16,12,'#16d1ef',ink,4);star(0,0,11,5,white);end()
   }
 }
-function fighter(){
+function drawFighter(){
   const p=hero,a=p.act
   for(const g of ghosts){
     c.globalAlpha=.4*(1-(clock-g.t)/.17);boy(g.x,g.y,g.pose,g.dir)
@@ -235,7 +256,7 @@ function scene(){
   landscape()
   if(boss)drawBoss()
   else monsters()
-  fighter()
+  drawFighter()
   for(const f of fx){
     const v=f.age/f.end
     move(f.x,f.y-(f.text?67*v:0),-.11)
