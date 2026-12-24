@@ -17,8 +17,10 @@ function small(files) {
   return lines <= 20
 }
 
+// 17633229346 remains the reviewer when the repository moves to an organization.
+const owner = 115882150
 const codex = 199175422 // chatgpt-codex-connector[bot]
-function decide({ sha, owner, lowRisk, since, reviews, comments, reactions }) {
+function decide({ sha, lowRisk, since, reviews, comments, reactions }) {
   const current = reviews.filter(r => r.commit_id === sha)
   const verdict = current.filter(r => r.user.id === owner && ['APPROVED','CHANGES_REQUESTED'].includes(r.state)).at(-1)
   if (verdict?.state === 'CHANGES_REQUESTED') return 'changes'
@@ -41,7 +43,7 @@ async function run({ github, context, core }) {
   if (event && !['pull_request','pull_request_review'].includes(event.event)) return
   const number = issue?.number || event.pull_requests[0]?.number
   if (!number) {
-    core.info('No linked PR. Owner can run /approve with the full head SHA on a fork PR.')
+    core.info('No linked PR. The project lead can run /approve with the full head SHA on a fork PR.')
     return
   }
   const args = { ...repo, pull_number: number, per_page: 100 }
@@ -59,7 +61,6 @@ async function run({ github, context, core }) {
   if (!ci || ci.conclusion !== 'success') return
   const files = await github.paginate(pulls.listFiles, args)
   const lowRisk = pr.head.repo?.id === repository.id && files.length === pr.changed_files && small(files)
-  const owner = repository.owner.id
   const status = (state, description) => repos.createCommitStatus({
     ...repo, sha, state, description, context: 'Review gate', target_url: pr.html_url
   })
@@ -67,28 +68,28 @@ async function run({ github, context, core }) {
   const listComments = () => github.paginate(issues.listComments, thread)
   let comments = await listComments()
   if (!comments.some(c => c.user.login === 'github-actions[bot]' && c.body.includes(marker))) {
-    const rule = lowRisk ? '小改动，等待 Codex 通过。' : '需要仓库所有者审核。'
+    const rule = lowRisk ? '小改动，等待 Codex 通过。' : '需要项目负责人审核。'
     const request = pr.head.repo?.id === repository.id ? '@codex review\n\n' : ''
     await issues.createComment({ ...repo, issue_number: number, body: request + marker + '\n' + rule +
-      '构建、游戏测试和 Toy 预检已通过。\n\n所有者可批准当前提交或单独回复以下命令，确认后自动合入。\n\n`/approve ' + sha + '`' })
+      '构建、游戏测试和 Toy 预检已通过。\n\n负责人可批准当前提交或单独回复以下命令，确认后自动合入。\n\n`/approve ' + sha + '`' })
   }
   for (let attempt = 0; ; attempt++) {
     const result = decide({
-      sha, owner, lowRisk, since: ci.created_at, comments,
+      sha, lowRisk, since: ci.created_at, comments,
       reviews: await github.paginate(pulls.listReviews, args),
       reactions: lowRisk ? await github.paginate(reactions.listForIssue, thread) : []
     })
-    if (result === 'changes') return status('failure', '有审查意见，请修改后重新提交或由所有者复核')
-    if (result === 'manual') return status('pending', '等待仓库所有者批准当前提交')
+    if (result === 'changes') return status('failure', '有审查意见，请修改后重新提交或由负责人复核')
+    if (result === 'manual') return status('pending', '等待项目负责人批准当前提交')
     if (result !== 'waiting') {
       const latest = await getPR()
       if (latest.head.sha !== sha || latest.base.ref !== 'main' || latest.draft || latest.state !== 'open') return
-      await status('success', result === 'owner' ? '仓库所有者已确认' : 'Codex 已通过小改动')
+      await status('success', result === 'owner' ? '项目负责人已确认' : 'Codex 已通过小改动')
       const merged = await pulls.merge({ ...repo, pull_number: number, sha, merge_method: 'squash' })
       if (!merged.data.merged) core.setFailed(merged.data.message)
       return
     }
-    if (!attempt) await status('pending', '等待 Codex 或仓库所有者批准')
+    if (!attempt) await status('pending', '等待 Codex 或项目负责人批准')
     if (attempt === 12) return
     await new Promise(resolve => setTimeout(resolve, 15000))
     comments = await listComments()
