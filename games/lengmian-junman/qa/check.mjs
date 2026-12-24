@@ -171,6 +171,35 @@ try{
     return {mode,kills,hp:hero.hp,elapsed,phases:[...phases],log:progress.slice(-4)}
   })
   console.log(run);assert.equal(run.mode,'won');assert.equal(run.kills,13);assert(run.phases.includes('beam'))
+  await p.goto(url+'?practice=6')
+  await p.evaluate(()=>Promise.all(assets))
+  assert.deepEqual(await p.evaluate(()=>{
+    const first=()=>[enemies[0].hp,enemies[0].power]
+    const start=first()
+    enter(2)
+    const elite=first(),flag=enemies[2].power
+    enter(3)
+    const last=first()
+    reset()
+    return [start,elite,flag,last,first()]
+  }),[[135,14],[330,23],0,[135,14],[135,14]])
+  await p.goto(pathToFileURL('海克斯试抽.html').href)
+  await p.evaluate(()=>{
+    const random=Math.random
+    for(const [tier,n] of [.3,.6,.9].entries()){
+      const owned=[]
+      Math.random=()=>n
+      for(let cleared=1;cleared<=5;cleared++){
+        const cards=draw(owned)
+        if(new Set(cards).size!==3||cards.some(c=>c.tier!==tier||c.unlock>cleared||owned.includes(c))||
+           !cards.some(c=>c.kind==='属性')||!cards.some(c=>c.kind!=='属性'))throw Error('invalid reward')
+        owned.push(cards[0])
+      }
+    }
+    Math.random=random
+    if(deck.length!==195||deck.some(c=>!Number.isInteger(c.unlock)||c.unlock<1||c.unlock>5))throw Error('unlock schedule')
+    if(deck.some(c=>['破釜沉舟','全彩扉页','第五脚，提前播'].includes(c.name)&&c.unlock!==5))throw Error('early burst')
+  })
   const phone=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   phone.on('pageerror',e=>errors.push(e.stack))
   await phone.goto(url);await phone.evaluate(()=>Promise.all(assets))

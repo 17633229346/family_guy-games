@@ -8,14 +8,6 @@ const roads=[
   [2690,3890,555,[[2910,390,235],[3420,368,253]],[[2,3210],[1,3540,368],[3,3680]]],
   [4080,5550,535,[[4120,380,220],[4800,349,232]],[[0,4530],[4,4780],[3,5140],[1,4940,349]]]
 ]
-const species=[
-// name, health, height, attack reach, damage, windup, speed, recovery
-  ['拳套兵',54,103,101,9,.5,116,1.1],
-  ['墨炮手',43,97,760,8,.83,0,2],
-  ['重锤精英',132,154,192,18,.9,88,1.55],
-  ['摇旗手',48,122,0,0,0,0,0],
-  ['怪物队长',216,164,247,16,.67,134,1.27]
-]
 const floors=roads.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
 const cooldown={punch:2.8,kick:3.8,step:3.2}
 const gain=[8,8,10,12,25]
@@ -26,8 +18,7 @@ function enter(n){
   cleared=false
   const [a,b,y,,team]=roads[n]
   enemies=team.map(([type,x,level=y])=>{
-    const [name,hp,h,reach,power,wind,speed,rest]=species[type]
-    return {type,x,y:level,floor:level,name,hp,max:hp,h,reach,power,wind,speed,rest,
+    return {type,x,y:level,floor:level,...enemyStats(type,chapter),
       dir:-1,vy:0,push:0,flash:0,delay:.45+type*.18,prep:0,swing:0,stun:0,buff:false}
   })
   shots=[]
