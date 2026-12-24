@@ -1,4 +1,4 @@
-const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyJ:'attack',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyK:'field',KeyF:'back',Escape:'pause',KeyP:'pause',Enter:'accept'}
+const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyJ:'attack',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyK:'field',KeyF:'back',Escape:'pause',KeyP:'pause',Enter:'accept',Digit1:'pick0',Digit2:'pick1',Digit3:'pick2',Digit4:'pick3'}
 keys.KeyM='mute'
 const touch=navigator.maxTouchPoints>0
 const pointers=new Map(),down=new Map()
@@ -17,18 +17,27 @@ function status(){
   if(p.hp)ribbon(61,39,267*p.hp/100,22,p.hp<30?red:mint,null)
   ribbon(62,67,242,12,'#4b3852')
   if(field||p.energy)ribbon(62,67,242*(field?field/6:p.energy/100),12,field?'#73eaff':yellow,null)
-  text('冷面俊男',116,21,24,white,0,139,'left')
+  const who=roster[pick][1]
+  text(who,116,21,24,white,0,139,'left')
   text(p.hp+' / 100',309,21,18,white,0,98,'right')
   star(56,47,66,13,yellow,ink,4)
   oval(56,47,50,50,'#ff9a33',ink,5);c.clip()
-  c.drawImage(art.hero,100,12,151,144,4,0,105,102);end()
+  if(cast==='junman')c.drawImage(art.hero,100,12,151,144,4,0,105,102)
+  else c.drawImage(art.faces,48+pick*312,168,230,230,4,-2,100,100)
+  end()
   if(field||p.haste)text(field?'力场  '+field.toFixed(1)+'s':'加速  '+hero.haste.toFixed(1)+'s',234,127,22,field?mint:yellow,6)
   if(boss)bossStatus()
-  else{
+  else if(feed&&!feed.done){
+    move(860,24)
+    ribbon(0,0,300,78,ink,white)
+    text('投喂 '+Math.ceil(feed.time)+'s',150,22,22,yellow)
+    text('胡萝卜 '+carrots+'   饱食 '+feed.full+'/'+feed.need,150,52,20,white)
+    end()
+  }else{
     move(928,24)
     ribbon(0,0,244,61,ink,white)
-    text(String(chapter).padStart(2,'0'),38,25,32,yellow)
-    text(chapter===1?'倒悬街区':'小怪试炼',145,23,25,white)
+    text(quest?'02':'0'+chapter,38,25,32,yellow)
+    text(quest?'胡萝卜营救':chapter===1?'倒悬街区':'小怪试炼',145,23,22,white)
     for(let i=0;i<4;i++)ribbon(19+i*52,44,50,9,i<stage||i===stage&&cleared?mint:i===stage?yellow:'#685672',null)
     end()
   }
@@ -44,8 +53,9 @@ function status(){
   oval(1220,55,30,30,ink,white,3)
   for(const x of [1209,1223])rect(x,44,7,22,white)
   hit(1179,16,82,82,'pause')
-  if(started&&!boss){
-    const msg=cleared?(stage===3?'挑战首领  ›':'跳过断桥  ›'):enemies.some(e=>e.buff)?'摇旗鼓舞  伤害 +50%':'清除小怪  '+(roads[stage][4].length-enemies.length)+' / '+roads[stage][4].length
+  if(started&&!boss&&!(feed&&!feed.done)){
+    const team=path[stage][4].length
+    const msg=cleared?(stage===3?'挑战首领  ›':'继续前进  ›'):enemies.some(e=>e.buff)?'摇旗鼓舞  伤害 +50%':'清除小怪  '+(team-enemies.length)+' / '+team
     text(msg,1045,111,20,cleared?mint:yellow,6)
   }
 }
@@ -79,13 +89,13 @@ function controls(){
     }
     skill('jump',1197,638,127,'','跳跃',mint)
     skill('attack',1059,638,147,'','普攻',yellow)
-    skill('step',920,638,127,'','顺身','#79e9ff')
-    skill('kick',790,638,127,'','蓄踢','#ffc06a')
-    skill('punch',660,638,127,'','冲拳','#ffe191')
+    skill('step',920,638,127,'',sword()?'闪避':'顺身','#79e9ff')
+    skill('kick',790,638,127,'',sword()?'重斩':'蓄踢','#ffc06a')
+    skill('punch',660,638,127,'',sword()?'突刺':'冲拳','#ffe191')
     skill('field',530,638,127,'','力场','#ff86b4')
     if(teeth)skill('back',400,638,127,'','回牙',mint)
   }else{
-    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U','冲拳','#ffdd90'],['kick','I','蓄踢','#ffbf69'],['step','O','顺身','#85edff'],['back','F','回牙',mint],['field','K','力场','#ff89ad']]
+    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff'],['back','F','回牙',mint],['field','K','力场','#ff89ad']]
     opts.forEach(([key,binding,name,col],i)=>skill(key,144+i*124,657,123,binding,name,col))
   }
   if(boss)return
@@ -95,9 +105,11 @@ function controls(){
     text(touch?'向右走，按住普攻':'D 前进  ·  按住 J 连击',-9,0,21,ink,197)
     for(let i=0;i<2;i++)chevron(134+22*i+sin(clock*6)*4,0,yellow)
     end()
-  }else if(cleared&&stage<3&&hero.x>roads[stage][1]-355&&hero.ground){
-    text(touch?'跳过断桥  ›':'空格跳过断桥  ›',roads[stage][1]-cam+80,roads[stage][2]-105,22,mint,6)
-  }else if(!cleared&&hero.x>roads[stage][1]-125){
+  }else if(feed&&!feed.done){
+    text(touch?'拖动瞄准，松手扔出胡萝卜':'左右调整角度，空格加力，按住 J 蓄力松手投掷',640,150,22,white,6)
+  }else if(cleared&&stage<3&&hero.x>path[stage][1]-355&&hero.ground){
+    text(touch?'继续前进  ›':'空格跳过缺口  ›',path[stage][1]-cam+80,path[stage][2]-105,22,mint,6)
+  }else if(!cleared&&hero.x>path[stage][1]-125){
     text('消灭剩余小怪',1050,160,23,white,6)
   }
 }
@@ -107,7 +119,7 @@ function modal(){
   ribbon(293,115,694,474,white)
   move(640,126,-.03)
   ribbon(-242,-38,484,86,yellow)
-  text(pause?'战斗暂停':won?'街区突破！':'这次没笑到最后',0,4,45,ink)
+  text(pause?'战斗暂停':won?(quest?'营救结束！':'街区突破！'):feed&&feed.phase==='fail'?'兔子还没吃饱':'这次没笑到最后',0,4,40,ink)
   end()
   if(pause){
     const lines=[
@@ -120,8 +132,8 @@ function modal(){
     ]
     lines.forEach((s,i)=>text(s,640,223+i*43,23,ink,0,621))
   }else{
-    boy(640,373,won?15:2)
-    text('倒悬街区　 /　击败 '+kills+' 个敌人　 /　用时 '+Math.floor(elapsed)+' 秒',640,422,24,ink)
+    drawHero(640,373,won?15:2)
+    text((quest?'胡萝卜营救':'倒悬街区')+'　 /　击败 '+kills+' 个敌人　 /　用时 '+Math.floor(elapsed)+' 秒',640,422,24,ink)
   }
   function choice(x,key,title,color){
     ribbon(x-120,493,240,65,color)
@@ -130,12 +142,29 @@ function modal(){
   }
   const retry=boss&&!won
   if(pause||retry)choice(496,'reset','从头开始','#ddd5f0')
-  choice(pause||retry?775:640,'accept',pause?'继续战斗':retry?'重战凶鸡':'再来一局',mint)
+  const next=won&&!quest
+  choice(pause||retry?775:640,'accept',pause?'继续战斗':retry?(quest?'重战兔老大':'重战凶鸡'):feed&&feed.phase==='fail'?'再喂一次':next?'胡萝卜营救':'再来一局',mint)
+}
+function drawSelect(){
+  rect(0,0,1280,720,'#f3e2c4')
+  text('选择冒险角色',640,70,42,ink)
+  text('本轮不能换人',640,118,22,'#6a5340')
+  roster.forEach((row,i)=>{
+    const x=150+i*270
+    ribbon(x,170,230,360,i===pick?yellow:white)
+    c.drawImage(art.faces,20+i*315,40,290,360,x+10,190,210,250)
+    text(row[1],x+115,470,26,ink)
+    hit(x,170,230,360,'pick'+i)
+  })
+  ribbon(500,560,280,70,mint)
+  text('出发',640,595,28,ink)
+  hit(500,560,280,70,'accept')
 }
 function frame(){
   c.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0)
   c.lineJoin=c.lineCap='round'
   buttons=[]
+  if(mode==='select'){buttons=[];drawSelect();return}
   scene();status()
   if(mode==='play')controls()
   else {buttons=[];modal()}
@@ -148,8 +177,19 @@ function activate(k){
   if(k==='mute'){
     muted=!muted
     if(!muted&&mode==='play')unlockSound()
+  }else if(mode==='select'&&k.startsWith('pick')){
+    choose(+k.slice(4))
+  }else if(mode==='select'&&(k==='accept'||k==='left'||k==='right')){
+    if(k==='left')choose(pick-1)
+    else if(k==='right')choose(pick+1)
+    else {clearInput();reset();mode='play'}
   }else if(k==='reset'||k==='accept'&&(mode==='won'||mode==='lost')){
-    clearInput();reset(k==='accept'&&mode==='lost'&&!!boss)
+    clearInput()
+    if(mode==='lost'&&feed&&feed.phase==='fail')retryFeed()
+    else if(mode==='lost'&&quest&&boss)startRabbit()
+    else if(mode==='lost'&&quest)startCarrot()
+    else if(mode==='won'&&!quest&&k==='accept')startCarrot()
+    else reset(k==='accept'&&mode==='lost'&&!!boss)
   }else if(mode==='pause'&&(k==='pause'||k==='accept')){
     mode='play';clearInput()
   }else if(k==='pause'&&mode==='play'){
@@ -163,22 +203,40 @@ function release(k){
   if([...pointers.values(),...down.values()].includes(k))return
   held.delete(k)
   if(k==='kick'&&hero.charge&&mode==='play')finishCharge(false)
+  if(k==='attack')feedRelease(k)
 }
-function target(e){
+function point(e){
   const r=canvas.getBoundingClientRect()
   const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
   const rotated=r.height>r.width
-  const x=1280*(rotated?v:u),y=720*(rotated?1-u:v)
+  return [1280*(rotated?v:u),720*(rotated?1-u:v)]
+}
+function target(e){
+  const [x,y]=point(e)
   return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)?.key
 }
 canvas.onpointerdown=e=>{
   const k=target(e)
-  if(!k||e.button!==0)return
+  if(e.button!==0)return
+  if(!k&&feed&&!feed.done&&mode==='play'){
+    const [x,y]=point(e)
+    unlockSound()
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId,'aim')
+    feedPointer('down',x+cam,y)
+    return
+  }
+  if(!k)return
   unlockSound()
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,k);activate(k)
 }
 canvas.onpointermove=e=>{
+  if(pointers.get(e.pointerId)==='aim'){
+    const [x,y]=point(e)
+    feedPointer('move',x+cam,y)
+    return
+  }
   const k=target(e),old=pointers.get(e.pointerId)
   canvas.style.cursor=k?'pointer':'default'
   if(['left','right'].includes(old)&&['left','right'].includes(k)&&old!==k){
@@ -187,6 +245,12 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   const k=pointers.get(e.pointerId)
+  if(k==='aim'){
+    const [x,y]=point(e)
+    feedPointer('up',x+cam,y)
+    pointers.delete(e.pointerId)
+    return
+  }
   if(k){pointers.delete(e.pointerId);release(k)}
 }
 onkeydown=e=>{
@@ -215,6 +279,7 @@ function loop(now){
 const practice=new URL(document.URL).searchParams.get('practice')
 const chapter=Number.isInteger(+practice)&&+practice>=1&&+practice<=healthPercent.length?+practice:1
 reset(practice==='boss')
+if(!practice)mode='select'
 Promise.all(assets).then(()=>{
   onresize=resize;resize();frame();requestAnimationFrame(loop)
 })

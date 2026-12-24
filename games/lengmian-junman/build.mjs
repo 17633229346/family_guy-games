@@ -3,11 +3,11 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,unlinkSync} from 'node:
 import {createHash} from 'node:crypto'
 mkdirSync('dist',{recursive:true})
 let html=readFileSync('src/index.html','utf8')
-const code=['sound','enemies','battle','scene','boss','hud'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n')
+const code=['sound','enemies','battle','carrot','scene','boss','hud'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n')
 html=html.replace('/* game */',()=>code)
 html=html.replace('/* sound */',readFileSync('art/sound/game.mp3').toString('base64'))
 const files=[]
-for(const key of ['sky','hero','foes','road','boss','fringe','fury']){
+for(const key of ['sky','hero','foes','road','boss','fringe','fury','chengxin','qiao','xiao','raiders','bunnies','faces','farm','cart']){
   const data=execFileSync('cwebp',['-quiet','-q','91','art/'+key+'.png','-o','-'],{maxBuffer:8e6})
   const name=key+'.'+createHash('sha256').update(data).digest('hex').slice(0,10)+'.webp'
   writeFileSync('dist/'+name,data)
@@ -16,7 +16,7 @@ for(const key of ['sky','hero','foes','road','boss','fringe','fury']){
 }
 writeFileSync('dist/index.html',html)
 for(const f of readdirSync('dist')){
-  if(/^(sky|hero|road|foes|boss|fringe|fury)\.[a-f0-9]{10}\.webp$/.test(f)&&!files.includes(f))unlinkSync('dist/'+f)
+  if(/^(sky|hero|road|foes|boss|fringe|fury|chengxin|qiao|xiao|raiders|bunnies|faces|farm|cart)\.[a-f0-9]{10}\.webp$/.test(f)&&!files.includes(f))unlinkSync('dist/'+f)
 }
 execFileSync('zip',['-X','-q','-FS','../junman.zip','index.html',...files],{cwd:'dist'})
 // Keep the offline copy separate from the size-limited Toy entry.

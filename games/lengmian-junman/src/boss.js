@@ -188,6 +188,7 @@ function needles(){
 }
 function needleTip(t){return min(arenaY+16,(t-1.18)*1120+100)}
 function bossStatus(){
+  if(boss.kind==='rabbit')return rabbitStatus()
   const b=boss
   move(470,19)
   ribbon(0,0,674,79,ink,white)

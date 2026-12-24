@@ -204,6 +204,9 @@ try{
   phone.on('pageerror',e=>errors.push(e.stack))
   await phone.goto(url);await phone.evaluate(()=>Promise.all(assets))
   const tap=(x,y)=>phone.touchscreen.tap(390-y*390/720,422+(x-640)*390/720)
+  assert.equal(await phone.evaluate(()=>mode),'select')
+  await tap(960,300);await tap(640,595)
+  assert.equal(await phone.evaluate(()=>cast),'chengxin')
   await tap(1220,55);assert.equal(await phone.evaluate(()=>mode),'pause')
   await tap(775,526);assert.equal(await phone.evaluate(()=>mode),'play')
   await tap(1197,638);await phone.waitForTimeout(240)
@@ -215,6 +218,8 @@ try{
   await tap(416,55)
   await phone.waitForFunction(()=>!muted&&soundCtx.state==='running')
   await phone.setViewportSize({width:844,height:390});await phone.reload();await phone.evaluate(()=>Promise.all(assets))
+  await phone.touchscreen.tap(422+(960-640)*390/720,300*390/720)
+  await phone.touchscreen.tap(422+(640-640)*390/720,595*390/720)
   await phone.screenshot({path:'qa/mobile.png'})
   await phone.touchscreen.tap(422+(530-640)*390/720,638*390/720)
   assert(await phone.evaluate(()=>!field&&!started&&hero.energy===0))
@@ -233,5 +238,78 @@ try{
   await phone.touchscreen.tap(422+(775-640)*390/720,526*390/720)
   assert.equal(await phone.evaluate(()=>mode),'play')
   await phone.waitForFunction(()=>soundCtx.state==='running'&&ambient?.loop)
+  await p.goto(url);await p.evaluate(()=>Promise.all(assets))
+  const extra=await p.evaluate(()=>{
+    function check(test,key){if(!test)throw Error(key)}
+    function advance(time){for(let j=0;j<Math.round(time*120);j++)step(1/120)}
+    choose(3);reset();check(cast==='chengxin'&&sword(),'chengxin selected')
+    started=true
+    activate('attack');advance(.05)
+    check(hero.act&&hero.act.damage===swordGain[0]&&hero.combo===1,'sword combo starts')
+    held.clear();release('attack')
+    reset();choose(3);started=true;hero.x=enemies[0].x-80
+    const hp=enemies[0].hp
+    attack();strike(hero.act);strike(hero.act)
+    check(enemies[0].hp===hp-swordGain[0],'sword hit once')
+    hero.energy=0;attack();strike({...hero.act,hit:new Set()})
+    reset();choose(0)
+    check(!sword()&&gain[4]===25,'junman combo unchanged')
+    startCarrot();check(quest===1&&enemies.length===3&&enemies[0].type===5,'carrot zone 1')
+    enemies.forEach(e=>e.hp=1)
+    hero.x=enemies[0].x-40;attack();advance(.2)
+    check(drops.length>=2,'carrots drop')
+    drops.forEach(d=>{hero.x=d.x;hero.y=path[0][2]})
+    advance(.05)
+    check(carrots>=1,'carrot pickup')
+    enter(1);check(enemies.some(e=>e.type===9)&&enemies.some(e=>e.type===7),'zone 2 cast')
+    const guard=enemies.find(e=>e.type===9)
+    guard.prep=.4;hero.x=guard.x-30
+    action('hit',8,.2,0,140,24);strike(hero.act)
+    check(guard.prep>0,'light hit does not interrupt guard')
+    guard.prep=.4
+    action('kick',12,.3,0,148,40);hero.act.charged=true;strike(hero.act)
+    check(guard.prep===0,'charged heavy interrupts guard')
+    carrots=3;enter(2)
+    check(feed&&carrots===5&&feed.time===60,'feed starts with minimum carrots')
+    const bank=feed.bank,hpNow=hero.hp
+    feed.time=0;tickFeed(1/120)
+    check(mode==='lost'&&feed.phase==='fail','feed timeout fails zone only')
+    retryFeed()
+    check(mode==='play'&&carrots===bank&&hero.hp===hpNow&&feed.time===60,'zone 3 retry restores carrots')
+    activate('pause');const left=feed.time;advance(1);check(feed.time===left,'pause freezes feed timer')
+    activate('accept')
+    feed.aim=-.6;feed.power=.8;throwCarrot(feed.aim,feed.power)
+    check(feed.shots.length===1&&carrots===bank-1,'carrot throw')
+    const shot=feed.shots[0];activate('pause');const sx=shot.x;advance(.4);check(feed.shots[0].x===sx,'pause freezes carrot')
+    activate('accept')
+    feed.full=feed.need-1;feed.shots=[{x:ally.x,y:ally.y-40,vx:0,vy:10}]
+    tickFeed(.05)
+    check(feed.phase==='burp','feeding the rabbit fills it')
+    advance(2.4)
+    check(feed.done&&ally.mood==='evil','rabbit reveals the grin')
+    startRabbit();check(boss.kind==='rabbit'&&boss.hp===boss.max&&!boss.rage,'rabbit boss')
+    boss.phase='intro';hero.x=boss.x-80
+    action('hit',8,.2,0,160,40);strike(hero.act)
+    check(boss.hp===boss.max,'rabbit immune while growing')
+    boss.phase='stalk';boss.defense=0;boss.hp=1
+    action('hit',8,.2,0,160,40);strike(hero.act);strike(hero.act)
+    check(boss.rage&&boss.hp===boss.max&&kills===0,'first rabbit bar is not a kill')
+    bugs=[{x:hero.x+40,y:hero.y,hp:8,flash:0,dir:-1},{x:hero.x+70,y:hero.y,hp:8,flash:0,dir:-1}]
+    hero.dir=1;action('hit',8,.2,0,160,24);strike(hero.act)
+    check(bugs.length===0,'one swing clears several cockroaches')
+    bugs=[{x:hero.x+200,y:hero.y,hp:8,flash:0,dir:-1}]
+    hero.energy=100;activate('field');release('field')
+    const bx=bugs[0].x;advance(.2);const slowed=bugs[0].x-bx
+    field=0;const bx2=bugs[0].x;advance(.2)
+    check(Math.abs(slowed)<Math.abs(bugs[0].x-bx2),'field slows cockroaches')
+    activate('pause');const frozen=bugs[0].x;advance(.5);check(bugs[0].x===frozen,'pause freezes cockroaches')
+    activate('accept')
+    boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
+    action('hit',8,.2,0,160,40);strike(hero.act);advance(1)
+    check(mode==='won'&&boss.hp===0,'second rabbit bar clears the level')
+    choose(0);reset()
+    return 'Carrot level and chengxin OK'
+  })
+  console.log(extra)
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}

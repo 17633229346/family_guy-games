@@ -8,29 +8,40 @@ const roads=[
   [2690,3890,555,[[2910,390,235],[3420,368,253]],[[2,3210],[1,3540,368],[3,3680]]],
   [4080,5550,535,[[4120,380,220],[4800,349,232]],[[0,4530],[4,4780],[3,5140],[1,4940,349]]]
 ]
-const floors=roads.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
+let path=roads,floors=[],span=4270,quest=0,cast='junman'
+function rebuildFloors(){
+  floors=path.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
+}
+rebuildFloors()
 const cooldown={punch:2.8,kick:3.8,step:3.2}
 const gain=[8,8,10,12,25]
+const swordGain=[14,16,26]
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
+let drops=[],carrots=0,gathered=0,feed=null,ally=null,bugs=[],jars=[]
 const held=new Set()
+function sword(){return cast==='chengxin'}
 function enter(n){
   stage=n
   cleared=false
-  const [a,b,y,,team]=roads[n]
+  feed=null
+  const [a,b,y,,team]=path[n]
   enemies=team.map(([type,x,level=y])=>{
-    return {type,x,y:level,floor:level,...enemyStats(type,chapter),
-      dir:-1,vy:0,push:0,flash:0,delay:.45+type*.18,prep:0,swing:0,stun:0,buff:false}
+    return {type,x,y:level,floor:level,...enemyStats(type,quest?1:chapter),
+      dir:-1,vy:0,push:0,flash:0,delay:.45+type*.18,prep:0,swing:0,stun:0,buff:false,home:x}
   })
   shots=[]
   teeth=null
+  drops=drops.filter(d=>d.keep)
   if(n)label(a+190,y-200,'第 '+(n+1)+' 区',yellow)
+  if(quest&&n===2)startFeed()
 }
 function reset(duel=false){
   boss=null
+  quest=0;path=roads;span=4270;rebuildFloors()
   mode='play';clock=elapsed=cam=freeze=shake=field=kills=0;started=false
-  held.clear();fx=[];ghosts=[]
+  held.clear();fx=[];ghosts=[];drops=[];carrots=gathered=0;feed=null;ally=null;bugs=[];jars=[]
   hero={x:210,y:554,dir:1,hp:100,energy:0,vy:0,ground:true,jumps:0,move:false,
-    act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,haste:0,cd:{punch:0,kick:0,step:0}}
+    act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,haste:0,edge:0,cd:{punch:0,kick:0,step:0}}
   fruit=[[1600,305,1],[2310,300,0],[3040,330,0],[4270,320,0]].map(([x,y,t])=>({x,y,t}))
   if(duel)startBoss()
   else enter(0)
@@ -60,6 +71,14 @@ function action(type,pose,time,travel,range,damage,lift=0,area=false){
 function attack(){
   const p=hero
   if(walk())p.dir=walk()
+  if(sword()){
+    const n=p.chain>0?p.combo:0
+    p.combo=(n+1)%3;p.chain=.62
+    const bonus=p.edge?6:0
+    p.edge=0
+    action('hit',[8,9,10][n],n===2?.3:.18,n===2?40:24,n===2?158:132,swordGain[n]+bonus,n===2?240:0)
+    return
+  }
   const n=p.chain>0?p.combo:0
   p.combo=(n+1)%5;p.chain=.62
   action('hit',[8,9,10,9,10][n],n===4?.32:.19,n===4?46:22,n===4?155:122,gain[n],n===4?280:0)
@@ -67,17 +86,35 @@ function attack(){
 function finishCharge(punch){
   const p=hero,q=p.charge
   p.charge=0;p.cd.kick=cooldown.kick
+  if(sword()){
+    if(punch){
+      p.cd.punch=cooldown.punch
+      action('blast',12,.34,70,150+q*110,26+Math.round(q*34),360,true)
+      hero.act.charged=true
+      label(p.x,p.y-150,'回旋重斩！',yellow)
+    }else{
+      action('kick',12,.36,120+110*q,148,22+Math.round(q*48),280)
+      hero.act.charged=true
+      label(p.x,p.y-150,'重斩！',yellow)
+    }
+    return
+  }
   if(punch){
     p.cd.punch=cooldown.punch
     action('blast',13,.34,62,140+q*120,24+Math.round(q*36),400,true)
+    hero.act.charged=true
     label(p.x,p.y-150,'蓄力冲击拳！',yellow)
-  }else action('kick',12,.34,145+125*q,123,20+Math.round(q*50),310)
+  }else{
+    action('kick',12,.34,145+125*q,123,20+Math.round(q*50),310)
+    hero.act.charged=q>=.35
+  }
 }
 function press(k){
   if(mode!=='play')return
   const p=hero
   if(k==='field'&&(field||p.energy<100))return
   started=true
+  if(feed)return feedPress(k)
   if(k==='back'&&teeth){
     p.x=teeth.x;p.y=teeth.y;p.dir=teeth.dir;p.stun=0;p.inv=.45
     p.charge=0;p.vy=-440;p.ground=false;teeth=null
@@ -111,21 +148,29 @@ function press(k){
   }
   if(k==='attack')attack()
   if(k==='punch'&&!p.cd.punch){
-    p.cd.punch=cooldown.punch;p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
-    action('punch',13,.47,224,144,29,435)
+    p.cd.punch=cooldown.punch
+    if(sword()){
+      p.vy=-180;p.ground=false;p.jumps=max(1,p.jumps)
+      action('punch',11,.4,260,156,28,120)
+      label(p.x,p.y-140,'突刺！',yellow)
+    }else{
+      p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
+      action('punch',13,.47,224,144,29,435)
+    }
   }
   if(k==='kick'&&!p.cd.kick&&p.ground)p.charge=.001
   if(k==='step'&&p.steps>0){
     if(walk())p.dir=walk()
     p.steps--;p.cd.step=cooldown.step;p.inv=.25
-    action('step',13,.21,252,112,22,0,true)
+    action('step',sword()?13:13,.21,252,112,22,0,true)
+    if(sword())p.edge=1
   }
 }
 function damage(d,dir,fall=false){
   const p=hero
   if(!fall&&(p.inv>0||mode!=='play'))return
   sfx('hit',.68)
-  if(!fall)teeth={x:p.x,y:p.y,dir:-dir,life:2}
+  if(!fall&&!sword())teeth={x:p.x,y:p.y,dir:-dir,life:2}
   p.hp=max(0,p.hp-d);p.inv=1.12;p.stun=.24;p.knock=dir*420
   p.vy=-230;p.ground=false;p.act=null;p.charge=p.chain=0
   shake=8;label(p.x,p.y-122,'−'+d,'#ff6971');burst(p.x,p.y-66,'#ff5335')
@@ -140,7 +185,8 @@ function gainEnergy(hard){
   }
 }
 function strike(a){
-  if(boss)return hitBoss(a)
+  hitBugs(a)
+  if(boss)return quest?hitRabbit(a):hitBoss(a)
   const p=hero
   for(const e of enemies){
     const d=(e.x-p.x)*p.dir
@@ -151,8 +197,10 @@ function strike(a){
     if(a.hit.size===1)sfx(hard?'heavy':'hit',1+p.combo*.045)
     const dir=sign(e.x-p.x)
     e.push=dir*(hard?250:69)
-    if(a.lift)e.vy=-a.lift*(e.type===4?.4:1)
-    if(!e.prep||e.type<2||hard&&e.type!==4){
+    if(a.lift)e.vy=-a.lift*(e.type===4||e.type===9?.4:1)
+    if(e.type===9){
+      if(a.charged){e.prep=0;e.stun=.32}
+    }else if(!e.prep||e.type<2||e.type===5||e.type===6||hard&&e.type!==4){
       e.prep=0;e.stun=hard?.27:.105
     }
     gainEnergy(hard)
@@ -163,18 +211,26 @@ function strike(a){
     if(e.hp<=0){
       kills++;burst(e.x,e.y-56,'#ff7359',86)
       if(e.type===2||e.type===4)fruit.push({x:e.x,y:e.floor-49,t:0})
-      if(e.type===3)label(e.x,e.y-157,'鼓舞解除！','#81ffd9')
+      if(e.type===3||e.type===7)label(e.x,e.y-157,'鼓舞解除！','#81ffd9')
+      if(quest&&(e.type===5||e.type===6||e.type===8)){
+        const n=e.type===8?2:2
+        for(let i=0;i<n;i++)drops.push({x:e.x+i*28-14,y:e.floor-36,vy:-220,floor:e.floor-28})
+      }
     }
   }
   enemies=enemies.filter(e=>e.hp>0)
   if(!enemies.length&&!cleared){
     cleared=true;shots=[]
     label(p.x,p.y-190,'清场！','#75ffcf',36)
+    if(quest&&stage===1){
+      ally={x:path[1][1]-180,y:path[1][2],open:1}
+      label(ally.x,ally.y-160,'笼子打开了！',mint,32)
+    }
   }
 }
 function enemyTick(dt){
-  const p=hero,road=roads[stage]
-  const flag=enemies.find(e=>e.type===3)
+  const p=hero,road=path[stage]
+  const flag=enemies.find(e=>e.type===3||e.type===7)
   for(const e of enemies){
     e.buff=!!flag&&e!==flag&&Math.hypot(e.x-flag.x,e.y-flag.y)<480
     e.flash=max(0,e.flash-dt);e.stun=max(0,e.stun-dt)
@@ -188,24 +244,31 @@ function enemyTick(dt){
       if(!e.prep){
         e.swing=.3;e.delay=e.rest
         const d=Math.round(e.power*(e.buff?1.5:1))
-        if(e.type===1){
+        if(e.type===1||e.type===6){
           const angle=Math.atan2(p.y-61-(e.y-50),dx)
-          shots.push({x:e.x,y:e.y-50,vx:cos(angle)*375,vy:sin(angle)*375,d})
+          shots.push({x:e.x,y:e.y-50,vx:cos(angle)*375,vy:sin(angle)*375,d,carrot:e.type===6})
         }else{
-          if(e.type===4)e.x=clamp(e.x+e.dir*min(dist,148),road[0]+50,road[1]-50)
-          const range=e.type===4?115:e.reach
-          if((p.x-e.x)*e.dir>=-32&&abs(p.x-e.x)<range&&p.y>e.y-(e.type===2?64:110)&&p.y<e.y+106)damage(d,e.dir)
-          if(e.type===2){shake=6;burst(e.x+e.dir*100,e.y-9,'#ff8b35',72)}
+          if(e.type===4||e.type===5||e.type===9)e.x=clamp(e.x+e.dir*min(dist,148),road[0]+50,road[1]-50)
+          const range=e.type===4||e.type===9?115:e.reach
+          if((p.x-e.x)*e.dir>=-32&&abs(p.x-e.x)<range&&p.y>e.y-(e.type===2||e.type===8?64:110)&&p.y<e.y+106){
+            damage(d,e.dir)
+            if(e.type===5&&carrots>0){carrots--;gathered=carrots;label(p.x,p.y-150,'胡萝卜被抢走了！',yellow)}
+          }
+          if(e.type===2||e.type===8){shake=6;burst(e.x+e.dir*100,e.y-9,'#ff8b35',72)}
         }
       }
-    }else if(e.type!==3&&!e.stun&&!e.swing){
+    }else if(e.type!==3&&e.type!==7&&!e.stun&&!e.swing){
       e.dir=sign(dx)
       if(dist<e.reach-9&&e.delay<=0)e.prep=e.wind
       else if(dist>e.reach*.66)e.x+=e.speed*e.dir*dt
     }
-    const pad=e.type===1?68:44
+    const pad=e.type===1||e.type===6?68:44
     e.x=clamp(e.x,road[0]+pad,road[1]-pad)
     if(e.type===1)e.x=clamp(e.x,road[3].at(-1)[0]+42,road[3].at(-1)[0]+road[3].at(-1)[2]-42)
+    if(e.type===6){
+      const ledge=road[3].find(l=>abs(l[1]-e.floor)<2)||road[3][0]
+      if(ledge)e.x=clamp(e.x,ledge[0]+42,ledge[0]+ledge[2]-42)
+    }
   }
   for(const s of shots){
     s.x+=s.vx*dt;s.y+=s.vy*dt
@@ -231,7 +294,9 @@ function step(dt){
   const dir=walk(),speed=field?2:1,prevY=p.y
   p.move=false
   if(p.stun)p.x+=p.knock*dt
-  else{
+  else if(feed&&!feed.done){
+    if(dir){p.dir=dir;p.x+=dir*220*dt;p.move=true}
+  }else{
     if(!p.act&&!p.charge&&held.has('attack'))attack()
     if(p.act){
       const a=p.act,delta=min(a.left,dt*speed)
@@ -252,11 +317,13 @@ function step(dt){
       }
     }
   }
-  const [a,b,y]=roads[stage]
-  p.x=clamp(p.x,boss?arenaLeft+45:a+32,cleared?5550:b-44)
+  const [a,b,y]=path[stage]
+  const goal=quest?path[path.length-1][1]:5550
+  p.x=clamp(p.x,boss?(quest?path[3][0]+45:arenaLeft+45):a+32,cleared&&(!feed||feed.done)?goal:b-44)
   p.vy+=1860*dt;p.y+=p.vy*dt;p.ground=false
   for(const [x,top,w] of floors){
-    if(boss&&top!==arenaY)continue
+    if(boss&&!quest&&top!==arenaY)continue
+    if(boss&&quest&&top!==path[3][2])continue
     if(p.x>=x-6&&p.x<=x+w+6&&prevY<=top&&p.y>=top&&p.vy>=0){
       p.y=top;p.vy=0;p.ground=true;p.jumps=0
     }
@@ -266,9 +333,18 @@ function step(dt){
     damage(12,1,true);teeth=null
     p.x=b-136;p.y=y;p.stun=0;p.vy=0;p.ground=true;p.jumps=0
   }
-  if(cleared){
+  if(quest)tickFarm(dt)
+  else if(cleared){
     if(stage===3&&p.x>=5350)startBoss()
-    else if(stage<3&&p.ground&&p.x>=roads[stage+1][0])enter(stage+1)
+    else if(stage<3&&p.ground&&p.x>=path[stage+1][0])enter(stage+1)
+  }
+  if(quest)for(const d of drops){
+    if(d.used)continue
+    d.vy+=1600*dt;d.y=min(d.floor||path[stage][2]-28,d.y+d.vy*dt)
+    if(abs(d.x-p.x)<48&&abs(d.y-p.y+40)<70){
+      d.used=true;gathered++;carrots++
+      label(p.x,p.y-146,'胡萝卜 +1','#ffb15a')
+    }
   }
   p.haste=max(0,p.haste-dt)
   for(const f of fruit){
@@ -281,9 +357,21 @@ function step(dt){
     }
   }
   if(boss){
-    tickBoss(dt*(field&&boss.phase!=='reveal'&&boss.phase!=='defeated'?.2:1))
+    const slow=field&&boss.phase!=='reveal'&&boss.phase!=='defeated'?.2:1
+    if(quest)tickRabbit(dt*slow)
+    else tickBoss(dt*slow)
     return
   }
+  if(feed&&!feed.done){
+    tickFeed(dt)
+    cam+=(clamp(p.x-450,path[2][0],path[2][0])-cam)*(1-Math.exp(-dt*8))
+    return
+  }
+  if(feed&&feed.done)tickFeed(0)
   enemyTick(dt*(field?.2:1))
-  cam+=(clamp(p.x-450,0,4270)-cam)*(1-Math.exp(-dt*8))
+  if(ally){
+    ally.x+=(p.x-70-ally.x)*(1-Math.exp(-dt*3))
+    ally.y=p.y
+  }
+  cam+=(clamp(p.x-450,path[0][0],span)-cam)*(1-Math.exp(-dt*8))
 }
