@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node qa/check.mjs && node qa/levels.mjs",
+    "test": "node qa/scope.mjs && node qa/check.mjs && node qa/levels.mjs",
     "character": "node platform/characters.mjs",
     "new": "node platform/levels.mjs new",
     "preview": "node platform/levels.mjs preview",

@@ -7,9 +7,12 @@ if(!level||![level,...characters].every(id=>/^[a-z][a-z0-9-]{0,39}$/.test(id))){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'})
 const prefix=git('rev-parse','--show-prefix').trim()
 const allowed=[prefix+'levels/'+level+'/',...characters.map(id=>prefix+'characters/'+id+'/')]
-const tracked=git('diff','--no-renames','--name-only','-z','HEAD')
+const diff=['--no-renames','--name-only','-z']
+const staged=git('diff',...diff,'--cached','HEAD')
+const unstaged=git('diff',...diff)
 const untracked=git('ls-files','--others','--exclude-standard','--full-name','-z',':/')
-const other=(tracked+untracked).split('\0').filter(f=>f&&!allowed.some(dir=>f.startsWith(dir)))
+const changed=new Set((staged+unstaged+untracked).split('\0'))
+const other=[...changed].filter(f=>f&&!allowed.some(dir=>f.startsWith(dir)))
 if(other.length){
   console.error('以下工作区文件超出当前任务范围，请核对归属，勿擅自还原或提交。\n'+other.join('\n'))
   process.exitCode=1

@@ -24,6 +24,7 @@ const server=createServer((req,res)=>{
   const mime=name.endsWith('.js')?'text/javascript':name.endsWith('.webp')?'image/webp':'text/html'
   res.setHeader('Content-Type',mime)
   if(name==='test.html')return res.end(launcher([entry,template],false))
+  if(name==='boss.html')return res.end(launcher([{...template,maxKills:1}],true))
   if(name==='debug.html')return res.end(launcher([template],true,true))
   if(name===template.file)return res.end(template.bundle)
   if(readdirSync(webDir).includes(name))return res.end(readFileSync(webDir+'/'+name))
@@ -48,7 +49,9 @@ try{
   await page.goto(url+'?practice=1')
   const legacyKey='junman.v1:'+pathToFileURL('倒悬街区-离线试玩.html').pathname
   await page.evaluate(key=>{
-    localStorage.setItem(key,JSON.stringify(Adventure.begin('qiao-bu-re','upside-down-street')))
+    const legacy=Adventure.begin('qiao-bu-re','upside-down-street')
+    delete legacy.completed
+    localStorage.setItem(key,JSON.stringify(legacy))
   },legacyKey)
   await page.goto(url)
   await page.getByText(/翘不惹 · Lv/).waitFor()
@@ -113,6 +116,53 @@ try{
   assert.equal(await child().evaluate(()=>level.player.energy),15)
   await page.goto(base+'test.html')
   await page.getByText('冒险完成').waitFor()
+  // Reordering paid stages must not revive them. A genuinely new ID is playable.
+  const progress=await page.evaluate(()=>{
+    const list=['a','b','c'].map(id=>({id}))
+    const reordered=[list[0],list[2],list[1]]
+    const clear=run=>Adventure.clear(run,{kills:1,hp:run.hp},1)
+    let state=Adventure.begin('qiao-bu-re','a')
+    for(const item of list)state=Adventure.choose(clear(state),'power',list)
+    const restored=Adventure.resume(JSON.parse(JSON.stringify(state)),reordered)
+    const inserted=[list[0],{id:'d'},list[2],list[1]]
+    const next=Adventure.resume(restored,inserted)
+    const end=Adventure.choose(clear(next),'life',inserted)
+    const legacy={...state}
+    delete legacy.completed
+    const migrated=Adventure.resume(legacy,[...reordered,{id:'e'}])
+    return [restored.done,restored.completed,restored.xp,restored.boons.length,
+      next.stage,end.done,end.completed,end.xp,end.boons.length,migrated.stage]
+  })
+  assert.deepEqual(progress,[true,['a','b','c'],30,3,'d',true,['a','b','c','d'],40,4,'e'])
+
+  // Exercise the public API, not the first level's custom boss implementation.
+  await page.goto(base+'boss.html')
+  await page.getByText('翘不惹',{exact:true}).click()
+  await scene.getByText(/矿虫/).waitFor()
+  const bars=await child().evaluate(()=>{
+    const boss=level.boss(10,20)
+    const swing=level.attack(99)
+    level.player.hp=60
+    const hit=a=>[level.hit(a,boss),boss.bar,boss.hp,level.kills,level.player.hp,level.player.energy]
+    return [hit(swing),hit(swing),hit(level.attack(22)),hit(level.attack(22))]
+  })
+  assert.deepEqual(bars,[[true,2,20,0,60,10],[false,2,20,0,60,10],
+    [true,2,0,1,64,20],[false,2,0,1,64,20]])
+  await child().evaluate(()=>level.win())
+  await page.getByText(/通关成功/).waitFor()
+  // Leave this page on its reward screen while a second tab replaces the run.
+  const other=await page.context().newPage()
+  await other.goto(base+'boss.html')
+  await other.getByText(/强攻/).click()
+  await other.getByText('新冒险',{exact:true}).click()
+  await other.getByText('重新选人').click()
+  await other.getByText('萧承煦',{exact:true}).click()
+  await other.frameLocator('iframe').getByText(/矿虫/).waitFor()
+  await page.getByText(/体魄/).click()
+  await page.getByText('其他页面已更新存档').waitFor()
+  await page.getByRole('button',{name:'重新加载'}).click()
+  await page.getByText(/萧承煦 · Lv.1 · 生命 100\/100 · 经验 0/).waitFor()
+  await other.close()
   assert.deepEqual(errors,[])
   console.log('Toy subpath, character lock, growth, checkpoint, retry and preview OK')
 }finally{server.close();await browser.close()}

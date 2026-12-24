@@ -6,24 +6,42 @@
   const param=new URL(location.href).searchParams.get('practice')
   const practice=!preview&&/^(boss|[1-6])$/.test(param)?param:null
   const key='junman.v1:'+location.pathname
-  let run,active,frame,debug,storage=true
+  let run,active,frame,debug,storage=true,snapshot=null
   function restore(){
-    const current=localStorage.getItem(key)
-    if(current!==null)return JSON.parse(current)
+    snapshot=localStorage.getItem(key)
+    if(snapshot!==null)return JSON.parse(snapshot)
     // Migrate only the corresponding installation, leaving the original save intact.
     const url=new URL(location.href)
     const offline='/output/offline/'+encodeURIComponent('冷面俊男历险记-离线版.html')
     if(url.pathname.endsWith(offline))url.pathname=url.pathname.slice(0,-offline.length)+'/倒悬街区-离线试玩.html'
     else if(url.pathname.endsWith('/output/web/index.html'))url.pathname=url.pathname.replace(/output\/web\/index\.html$/,'dist/index.html')
     else return null
-    const previous=JSON.parse(localStorage.getItem('junman.v1:'+url.pathname))
-    if(Adventure.valid(previous,list))save(previous)
-    return previous
+    return JSON.parse(localStorage.getItem('junman.v1:'+url.pathname))
   }
-  function save(state){
+  async function save(state,proceed){
     run=state
-    if(preview||practice)return
-    try{localStorage.setItem(key,JSON.stringify(run))}catch{storage=false}
+    if(preview||practice||!storage)return proceed()
+    // Detach the old frame/buttons before waiting for another tab's write.
+    screen('正在保存…')
+    function write(){
+      if(localStorage.getItem(key)!==snapshot)return false
+      // Even a new adventure with the same hero must have a distinct revision.
+      const revision=crypto.getRandomValues(new Uint32Array(4)).join('-')
+      const data=JSON.stringify({...run,revision})
+      localStorage.setItem(key,data)
+      snapshot=data
+      return true
+    }
+    try{
+      const saved=navigator.locks?await navigator.locks.request(key,write):write()
+      if(!saved){
+        screen('其他页面已更新存档')
+        element('p','已停止保存，重新加载可读取最新进度。')
+        button('重新加载',()=>location.reload()).focus()
+        return
+      }
+    }catch{storage=false}
+    proceed()
   }
   function element(tag,text,parent=root){
     const node=document.createElement(tag)
@@ -78,7 +96,7 @@
           start.hp=Adventure.stats(start).maxHp
           debug={energy:infinite.checked?100:Number(energy.value),invincible:invincible.checked,infinite:infinite.checked}
         }
-        save(start);play()
+        save(start,play)
       },row)
       b.className='card';b.style.setProperty('--accent',f.color)
       const pic=element('span','',b)
@@ -114,10 +132,8 @@
     const row=element('section','')
     for(const [id,label] of Object.entries(Adventure.upgrades)){
       button(label,()=>{
-        const next=list[list.findIndex(l=>l.id===run.stage)+1]
-        save(Adventure.choose(run,id,next?.id))
-        if(next)play()
-        else home()
+        const next=Adventure.choose(run,id,list)
+        save(next,next.done?home:play)
       },row)
     }
     row.firstChild.focus()
@@ -162,8 +178,7 @@
     if(msg?.type!=='win'||practice)return
     const next=Adventure.clear(run,msg,list.find(l=>l.id===run.stage).maxKills)
     if(!next)return failure('关卡结算数据无效')
-    save(next)
-    reward()
+    save(next,reward)
   })
   addEventListener('DOMContentLoaded',()=>{
     if(practice){run=Adventure.begin(Object.keys(Adventure.roster)[0],list[0].id);play();return}
@@ -171,9 +186,8 @@
       try{
         const state=restore()
         if(Adventure.valid(state,list)){
-          run=state
-          const next=list[list.findIndex(l=>l.id===run.stage)+1]
-          if(run.done&&next)save({...run,done:false,stage:next.id})
+          run=Adventure.resume(state,list)
+          if(snapshot===null||run!==state)return save(run,home)
         }
       }catch{storage=false}
     }
