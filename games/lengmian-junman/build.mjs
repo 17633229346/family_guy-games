@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,unlinkSync} from 'node:
 import {createHash} from 'node:crypto'
 mkdirSync('dist',{recursive:true})
 let html=readFileSync('src/index.html','utf8')
-const code=['sound','battle','scene','boss','hud'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n')
+const code=['sound','enemies','battle','scene','boss','hud'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n')
 html=html.replace('/* game */',()=>code)
 html=html.replace('/* sound */',readFileSync('art/sound/game.mp3').toString('base64'))
 const files=[]

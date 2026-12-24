@@ -27,8 +27,8 @@ function status(){
   else{
     move(928,24)
     ribbon(0,0,244,61,ink,white)
-    text('01',38,25,32,yellow)
-    text('倒悬街区',145,23,25,white)
+    text(String(chapter).padStart(2,'0'),38,25,32,yellow)
+    text(chapter===1?'倒悬街区':'小怪试炼',145,23,25,white)
     for(let i=0;i<4;i++)ribbon(19+i*52,44,50,9,i<stage||i===stage&&cleared?mint:i===stage?yellow:'#685672',null)
     end()
   }
@@ -212,7 +212,9 @@ function loop(now){
   frame()
   requestAnimationFrame(loop)
 }
-reset(new URL(document.URL).searchParams.get('practice')==='boss')
+const practice=new URL(document.URL).searchParams.get('practice')
+const chapter=Number.isInteger(+practice)&&+practice>=1&&+practice<=healthPercent.length?+practice:1
+reset(practice==='boss')
 Promise.all(assets).then(()=>{
   onresize=resize;resize();frame();requestAnimationFrame(loop)
 })

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冷面俊男历险记 · 通关海克斯试抽</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#19132d;--paper:#fff9e8;--mint:#63ffcb;--yellow:#ffe047}
+body{margin:0;background:linear-gradient(#16112ad9,#27164ce3),url(art/sky.png) center/cover fixed,var(--ink);color:var(--paper);font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(100% - 32px,1020px);margin:auto;padding:clamp(14px,4vh,48px) 0}
+button{color:inherit;font:inherit;cursor:pointer;font-weight:800;background:var(--ink);border:2px solid #ffffff69;padding:7px 14px;border-radius:7px}
+button:hover,button:focus-visible{border-color:var(--mint);outline:2px solid var(--ink)}
+header,footer,.tools,.row,.eyebrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+.tools{font-size:14px;gap:8px}
+.eyebrow{color:var(--mint);font-weight:900;letter-spacing:1px}
+h1{margin:6px 0;line-height:1.2;font-size:clamp(29px,4vw,52px);font-style:italic;letter-spacing:-1px;text-shadow:3px 4px var(--ink)}
+h1 span{color:var(--yellow)}
+#chance{margin:8px 0;color:#e7e0ff;font-size:14px}
+#scout{font-size:14px;margin-bottom:18px}
+#scout summary{color:var(--yellow);font-weight:800;cursor:pointer}
+#scout table{width:100%;max-width:580px;border-collapse:collapse;margin:8px 0}
+#scout th,#scout td{text-align:left;padding:3px 8px;border-bottom:1px solid #ffffff45}
+#scout small{color:var(--mint)}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.6vw,24px)}
+.t0{--accent:#c1dcff;--wash:#eef6ff}
+.t1{--accent:#ffd03b;--wash:#fff3cd}
+.t2{--accent:linear-gradient(115deg,#68ffdf,#aadaff,#e2acff,#ffabd6);--wash:#f6e8ff}
+.card{color:var(--ink);text-align:left;padding:0;display:flex;flex-direction:column;position:relative;overflow:hidden;border:4px solid var(--ink);background:var(--wash);border-radius:12px;box-shadow:0 6px var(--ink)}
+.card[aria-pressed=true]{outline:4px solid var(--mint);transform:translateY(-5px)}
+.card:hover{border-color:var(--paper)}
+.art{width:100%;display:grid;place-items:center;background:radial-gradient(#19132d25 1px,transparent 1.5px) 0 0/6px 6px,var(--accent);border-bottom:4px solid var(--ink);padding-top:20px}
+.art svg{height:clamp(108px,21vh,194px);width:auto;max-width:96%;filter:drop-shadow(4px 3px 0 white)}
+.badge,.kind{position:absolute;top:9px;font-size:14px;padding:2px 10px;font-weight:900;transform:skew(-7deg)}
+.badge{left:9px;background:var(--ink);color:white}
+.kind{right:9px;background:var(--paper);border:2px solid var(--ink)}
+.copy{padding:12px clamp(10px,1.45vw,20px) 17px;font-size:clamp(14px,1.5vw,17px);font-weight:600}
+.copy strong{display:block;font-size:clamp(20px,2.25vw,28px);font-weight:1000;margin-bottom:5px}
+footer{margin:24px 0 18px}
+#note{font-weight:700}
+#accept{background:var(--mint);color:var(--ink);border:3px solid var(--ink);box-shadow:3px 3px var(--ink);padding:9px 24px}
+#accept:disabled{background:#beb7cd;cursor:default}
+#picked{border-top:1px solid #ffffff45;padding-top:12px;font-size:14px}
+#picked summary{cursor:pointer;font-weight:800;color:var(--mint)}
+#picked p{margin:6px 0}
+dialog{width:min(94vw,860px);max-height:86dvh;background:var(--ink);color:white;border:2px solid var(--mint);border-radius:12px;padding:0 18px 18px}
+dialog::backdrop{background:#070418bf}
+dialog .row{position:sticky;top:0;background:var(--ink);padding:12px 0;gap:8px}
+#filters{width:100%;display:flex;gap:6px;flex-wrap:wrap}
+#filters>*{min-width:0;flex:auto;font:inherit;font-size:14px;background:var(--paper);color:var(--ink);border:0;border-radius:5px;padding:7px}
+#filters input{flex:2 1 130px}
+#count{color:var(--mint);font-size:14px}
+h2{margin:0;font-size:21px}
+h3{background:var(--accent);color:var(--ink);padding:4px 10px;margin:8px 0}
+.entry{padding:8px;border-bottom:1px solid #ffffff30;display:grid;grid-template-columns:65px 150px 1fr;gap:5px}
+.entry small{color:var(--mint)}
+.entry em{display:block;font-size:12px;font-weight:500;font-style:normal;color:#ccc6e2}
+@media(max-width:660px){
+ main{width:calc(100% - 24px)}
+ #cards{grid-template-columns:1fr;gap:10px}
+ .card{display:grid;grid-template-columns:30% 1fr;border-width:3px;min-height:120px;box-shadow:0 3px var(--ink)}
+ .art{height:100%;border:0;border-right:3px solid var(--ink);padding-top:13px}
+ .art svg{height:92px}
+ .badge{top:4px;left:5px;font-size:12px;padding:1px 5px}
+ .kind{top:6px;right:8px;font-size:11px;border-width:1px;padding:0 4px}
+ .copy{padding:26px 9px 9px}
+ .copy strong{font-size:19px;margin-bottom:2px}
+ .card[aria-pressed=true]{transform:none;outline-width:3px}
+ #chance,#scout{font-size:12px;margin:8px 0}
+ footer{margin:16px 0;gap:8px;font-size:14px}
+ #accept{flex:auto}
+ .entry{grid-template-columns:50px 1fr;font-size:14px}
+ .entry span{grid-column:1/-1}
+}
+@media(max-height:500px) and (orientation:landscape){
+ main{padding:8px 0}h1{font-size:24px}.eyebrow,#chance,#scout{font-size:12px;margin:0 0 6px}
+ .art svg{height:75px}.copy{padding:4px 8px 8px;font-size:13px}.copy strong{font-size:18px;margin:0}
+ .kind,.badge{font-size:11px;top:4px;padding:1px 5px}footer{margin:12px 0;font-size:13px}
+}
+</style>
+<main>
+<header>
+  <div><div class="eyebrow" id="round"></div><h1>这一关，<span>没白挨打！</span></h1></div>
+  <div class="tools">
+    <button id="list">看图鉴</button><button id="reset">重开试抽</button>
+  </div>
+</header>
+<p id="chance">整轮同品质　·　普通 60%　黄金 30%　棱彩 10%</p>
+<details id="scout">
+  <summary id="preview"></summary>
+  <table>
+    <thead><tr><th>小怪</th><th>生命变化</th><th>单次伤害变化</th></tr></thead>
+    <tbody id="stats"></tbody>
+  </table>
+  <small>表内为本关 → 下关，倍率和加值均以首关为准。基础五段普攻共 63 点，满蓄飞踢 70 点。摇旗手存活时，附近小怪伤害再提高 50%。</small>
+</details>
+<section id="cards" aria-label="三选一"></section>
+<footer><div id="note" aria-live="polite"></div><button id="accept">确认强化</button></footer>
+<details id="picked" open><summary></summary><div></div></details>
+</main>
+<dialog id="catalog" aria-label="强化图鉴">
+  <div class="row">
+    <h2>强化图鉴 <span id="count" aria-live="polite"></span></h2><button id="close">返回试抽</button>
+    <div id="filters">
+      <select id="quality" aria-label="品质"><option value="">全部品质</option></select>
+      <select id="kind" aria-label="强化类型"><option value="">全部类型</option><option>属性</option><option>技能</option></select>
+      <input id="search" type="search" aria-label="搜索强化" placeholder="搜名称或效果">
+    </div>
+  </div>
+  <div id="entries"></div>
+</dialog>
+<script src="./src/enemies.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const tiers=['普通','黄金','棱彩']
+const poses=[[94,7,155,306],[370,20,205,293],[667,80,226,233],[988,6,212,300],[43,639,256,291],[370,642,224,288],[647,636,269,294],[997,622,185,308],[34,946,263,249],[318,955,305,243],[650,950,273,295]]
+// 每张卡依次记录类型、图集姿势、最早通关第几关可抽、名称和效果。
+const pools=[
+[
+ ['属性',0,2,'多长一块肉','生命上限 +20，立刻回复 20 点生命。'],
+ ['属性',4,1,'拳头硬了','所有直接攻击伤害 +10%。'],
+ ['属性',2,1,'脸皮加厚','受到的敌人伤害降低 10%。'],
+ ['属性',3,1,'鞋底抹油','地面跑速 +15%，不改变技能位移。'],
+ ['属性',5,1,'快到掉帧','五段普攻的出招速度 +15%。'],
+ ['属性',1,2,'充电宝','每次有效命中额外获得 1 点力场能量。'],
+ ['属性',0,1,'水果加量','生命果额外回复 10 点生命。'],
+ ['属性',3,1,'外卖送到','拾取果子的距离扩大到原来的 2 倍。'],
+ ['属性',2,1,'糖分超标','加速果的效果延长 4 秒。'],
+ ['属性',0,1,'饭后散步','吃果子后 5 秒内，跑速提高 20%。'],
+ ['属性',2,1,'举手投降','受到远程弹丸的伤害降低 25%。'],
+ ['属性',1,1,'头铁协会','受到近身攻击的伤害降低 15%。'],
+ ['属性',10,1,'站稳了','受击时的水平击退速度降低 40%。'],
+ ['属性',2,1,'脑袋重启','受击后的硬直时间缩短 35%。'],
+ ['属性',3,1,'鞋垫加厚','二段跳的起跳速度提高 12%。'],
+ ['属性',5,2,'满血嘴硬','生命高于 80% 时，直接攻击伤害提高 15%。'],
+ ['属性',4,2,'残血嘴更硬','生命低于 35% 时，直接攻击伤害提高 22%。'],
+ ['属性',1,1,'欺软怕硬','对生命低于 25% 的小怪，直接攻击伤害提高 30%。'],
+ ['属性',6,2,'专挑大的','对精英、队长和 Boss 的直接攻击伤害提高 12%。'],
+ ['属性',4,2,'先打招呼','对每个敌人的第一次直接攻击额外造成 12 点伤害。'],
+ ['属性',8,1,'背后说人','从背后命中时，直接攻击伤害提高 18%。'],
+ ['属性',3,1,'空中优势','自己离地时，直接攻击伤害提高 12%。'],
+ ['属性',1,1,'靠墙营业','距离战区边界 120 以内时，受到的敌人伤害降低 20%。'],
+ ['属性',5,2,'下手有数','每累计命中 5 次额外获得 6 点能量。'],
+ ['属性',2,1,'疼出电来','每次被敌人打掉生命，获得 6 点能量。'],
+ ['属性',4,1,'捡漏高手','击败小怪时，回复 2 点生命。'],
+ ['属性',0,1,'课间休息','清空一个小怪区后，回复 6 点生命。'],
+ ['属性',1,2,'开门红包','进入每个小怪区时额外获得 8 点能量。'],
+ ['属性',6,1,'先跑为敬','被敌人击退后 2 秒内，跑速提高 30%。'],
+ ['属性',9,3,'刚好够用','一招直接命中至少 2 个敌人时，三个主动技能各减 0.3 秒冷却。'],
+ ['普攻',8,3,'最后一脚算我的','普攻第五段基础伤害从 25 提到 40。'],
+ ['普攻',4,1,'开门一拳','普攻第一拳的基础伤害从 8 提到 15。'],
+ ['普攻',5,1,'话还没说完','普攻连段允许停顿的时间增加 0.6 秒。'],
+ ['普攻',6,1,'贴脸采访','普攻前两拳各多向前移动 30 距离。'],
+ ['普攻',8,1,'别走太远','普攻收尾对小怪的水平击退减半，方便追打。'],
+ ['回牙',10,1,'牙有点黏','大牙停留时间从 2 秒延长到 4 秒。'],
+ ['回牙',10,1,'下巴定位','回牙时自动面向最近的可攻击敌人，上勾拳范围增加 25%。'],
+ ['回牙',1,1,'牙套保险','回牙后的无敌时间增加 0.25 秒。'],
+ ['回牙',10,2,'镶金门牙','回牙上勾拳的基础伤害从 22 提到 32。'],
+ ['回牙',0,1,'过期返现','大牙自然消失时，回复 4 点生命。'],
+ ['冲击拳',9,1,'长臂管辖','飞跃冲击拳的攻击范围增加 40%，人不用多飞。'],
+ ['冲击拳',9,1,'弹簧胳膊','飞跃冲击拳冷却缩短 0.5 秒。'],
+ ['冲击拳',10,1,'送上二楼','飞跃冲击拳对可挑飞小怪的击飞高度提高 35%。'],
+ ['冲击拳',9,1,'拳到脚到','飞跃冲击拳向前多飞 75 距离。'],
+ ['冲击拳',4,2,'贴身短打','在目标前方 100 距离内起拳，飞跃冲击拳额外造成 12 点伤害。'],
+ ['飞踢',8,1,'热身完毕','飞踢及转冲击拳的蓄满时间缩短 25%。'],
+ ['飞踢',8,1,'一脚起步','不足半蓄力时松开飞踢，额外造成 12 点伤害。'],
+ ['飞踢',3,1,'黄灯冲刺','蓄满后继续助跑时，跑速提高 30%。'],
+ ['飞踢',8,1,'大号拖鞋','飞踢的攻击范围扩大 30%，不改变前进距离。'],
+ ['飞踢',2,1,'崴脚险','飞踢蓄力被敌人打断时，获得 8 点护盾，持续 3 秒。'],
+ ['顺身',6,2,'借过一下','顺身攻击多 1 段，基础 2 段变 3 段。'],
+ ['顺身',6,1,'穿堂风','每段顺身的移动距离增加 60。'],
+ ['顺身',3,1,'慢半拍','顺身结束后，该段无敌时间额外延长 0.1 秒。'],
+ ['顺身',9,1,'压轴登场','消耗最后一段顺身时，这一段额外造成 12 点伤害。'],
+ ['顺身',6,1,'错过末班车','最后一段顺身没有命中时，本次冷却缩短 1 秒。'],
+ ['力场',1,3,'再画一格','动漫力场的基础时长从 6 秒变成 7 秒。'],
+ ['力场',0,1,'开幕急救','开启力场时回复 8 点生命。'],
+ ['力场',1,1,'散场有序','力场结束后 2 秒内，受到的敌人伤害降低 30%。'],
+ ['力场',4,1,'主角镜头','力场内普攻伤害提高 20%。'],
+ ['力场',3,1,'极速分镜','力场期间二段跳后可以再跳一次。'],
+ ['连招',7,1,'有借有还','1 → 2 的凌空飞踢命中后，飞踢冷却减少 1 秒。'],
+ ['连招',7,2,'凌空补票','1 → 2 的凌空飞踢额外造成 12 点伤害。'],
+ ['连招',9,1,'圈地自萌','2 → 1 的蓄力冲击拳半径增加 60。'],
+ ['连招',10,1,'牙接拳','回牙命中后 1 秒内接飞跃冲击拳，该拳伤害提高 35%。'],
+ ['连招',5,2,'落地签收','顺身后 1 秒内打出普攻，第一下命中额外获得 8 点能量。']
+],[
+ ['属性',0,2,'有备而胖','生命上限 +35，立刻回复 35 点生命。'],
+ ['属性',4,3,'重拳出击','所有直接攻击伤害 +18%。'],
+ ['属性',2,2,'安全气囊','每场 Boss 战和每个小怪区开场获得 18 点护盾，不累积。'],
+ ['属性',3,1,'越跑越上头','跑速 +15%。连续跑动 1 秒后，下一次直接攻击伤害 +35%。'],
+ ['属性',5,3,'高速连载','普攻速度 +25%，连击衔接时间延长 0.4 秒。'],
+ ['属性',1,2,'省电模式','三个主动技能的冷却时间缩短 18%。'],
+ ['属性',0,1,'果肉存折','生命果溢出的治疗转成护盾，最多储存 35 点。'],
+ ['属性',2,1,'买一送一','每吃两颗果子，第二颗额外回复 25 点生命。'],
+ ['属性',5,2,'果汁电池','每次吃果子获得 20 点能量，并让三个主动技能各减 1 秒冷却。'],
+ ['属性',3,1,'紧急配送','每关生命首次低于 30% 时，脚边掉落一颗生命果。'],
+ ['属性',0,1,'生长发育','每清空一个小怪区，生命上限和当前生命各增加 4 点，本局最多增加 32 点。'],
+ ['属性',1,2,'隔夜护甲','连续 8 秒没被敌人打中，获得 15 点护盾。护盾耗尽后重新计时。'],
+ ['属性',2,2,'还没打够','每次被敌人打掉生命后，受击无敌时间延长 0.45 秒。'],
+ ['属性',6,1,'以牙还价','受到近身伤害时，对攻击者造成等于本次失血量 150% 的伤害。'],
+ ['属性',3,1,'空中续杯','在空中击败敌人，恢复一次跳跃机会，每次离地限一次。'],
+ ['属性',4,1,'以多欺少','身边 250 距离内至少有 3 个敌人时，直接攻击伤害提高 35%。'],
+ ['属性',5,3,'单挑申请','战区只剩一个敌人时，对它的直接攻击伤害提高 25%。'],
+ ['属性',8,2,'不许读条','攻击正在蓄力或出招预警中的敌人，直接伤害提高 35%。'],
+ ['属性',1,1,'专治摇旗','摇旗手存活时，无视它提供的伤害增益，对它的伤害提高 50%。'],
+ ['属性',4,3,'趁热打铁','连续命中同一目标，每次直接攻击增伤 5%，上限 30%。换目标或受伤重置。'],
+ ['属性',6,3,'跳槽加薪','连续两次直接攻击命中不同敌人，后一次额外造成 18 点伤害。'],
+ ['属性',9,3,'重击回扣','每次重击命中，冷却剩余时间最长的主动技能减少 0.5 秒。每招一次。'],
+ ['属性',0,2,'续航焦虑','能量不足 50 时，每次有效命中额外获得 3 点能量。'],
+ ['属性',1,1,'满电待机','能量为 100 时，受到的敌人伤害降低 25%，直到释放大招。'],
+ ['属性',2,1,'身板换拳头','每增加 10 点生命上限，直接攻击伤害提高 5%，最多提高 30%。'],
+ ['属性',5,2,'精准扶贫','每击败一个精英或队长，接下来 3 次直接攻击必定额外造成 20 点伤害。'],
+ ['属性',10,3,'暴打加班','每次进入 Boss 的新血条，三个主动技能立刻冷却完毕。'],
+ ['属性',3,2,'落地有声','二段跳落地时震击周围 160 范围的敌人，造成 22 点伤害，冷却 3 秒。'],
+ ['属性',2,1,'吹不动','单次损失至少 12 点生命时，免除该次受击硬直和击退，冷却 6 秒。'],
+ ['属性',8,2,'越挨越勇','每次被敌人打掉生命，本战区直接攻击伤害提高 6%，最多提高 30%。'],
+ ['普攻',8,2,'这脚有回音','第五段命中后，原地再踢出一次 60% 伤害的残影。'],
+ ['普攻',4,1,'拳击打卡','连续三套普攻的第一拳命中后，下一次收尾伤害翻倍。'],
+ ['普攻',8,2,'横扫饭桌','普攻收尾同时攻击身后等距范围，击中至少 2 个敌人时回复 6 点生命。'],
+ ['普攻',5,1,'节奏大师','第一拳命中后 0.3 秒内打出的第二拳，会打断非 Boss 敌人的预警。'],
+ ['普攻',6,1,'插播广告','普攻中穿插一次主动技能，2 秒内可从之前的下一段普攻继续。'],
+ ['回牙',10,3,'笑容守恒定律','回牙上勾拳命中，立刻补满顺身攻击。每次回牙只触发一次。'],
+ ['回牙',10,1,'智齿巡航','大牙自动跟随把你打退的敌人，每秒最多移动 180 距离。'],
+ ['回牙',2,1,'牙医报销','回牙上勾拳命中，回复掉牙那次实际损失生命的一半。'],
+ ['回牙',0,1,'笑里藏针','大牙自然消失时向两侧各射出一枚牙签，穿透并造成 32 点伤害。'],
+ ['回牙',10,1,'咬住不放','大牙附近 150 范围内的小怪移速降低 60%，离开后再持续 1 秒。'],
+ ['冲击拳',9,1,'一拳开团','飞跃冲击拳命中时，将周围 220 范围内的小怪拉到拳头前。'],
+ ['冲击拳',9,1,'跨区执法','飞跃冲击拳命中远程小怪时，立刻重置本招冷却，每 5 秒一次。'],
+ ['冲击拳',10,2,'二楼连座','飞跃冲击拳同时命中两个敌人时，给自己 20 点护盾，持续 5 秒。'],
+ ['冲击拳',4,2,'破门而入','飞跃冲击拳起手 0.25 秒内挡住一次正面攻击，成功后本拳伤害翻倍。'],
+ ['冲击拳',9,2,'先礼后兵','飞跃冲击拳命中后，目标 3 秒内受到的普攻伤害提高 50%。'],
+ ['飞踢',8,3,'光速下班','蓄满只需一半时间，同时适用于 2 → 1。'],
+ ['飞踢',8,2,'弹射起步','跑动满 1 秒后开始蓄力，飞踢直接从半蓄力起步。'],
+ ['飞踢',2,1,'硬着头皮','蓄力期间首次受击减伤 50%，该次受击不会打断蓄力。'],
+ ['飞踢',8,2,'保龄球鞋','满蓄飞踢将首个踢中的普通小怪踢向后方，沿途撞到的敌人受到 35 点伤害。'],
+ ['飞踢',3,1,'一脚刹停','蓄力时按跳跃可取消飞踢并起跳，保留已有蓄力 2 秒。'],
+ ['顺身',6,3,'反复横跳','顺身攻击多 2 段。配合「借过一下」可连续穿梭 5 次。'],
+ ['顺身',6,2,'过路收费','每段顺身穿过至少 2 名敌人，回复 5 点生命并获得 10 点能量。'],
+ ['顺身',9,3,'来回车票','相邻两段顺身方向相反且命中同一目标，第二段对它造成双倍伤害。'],
+ ['顺身',3,1,'擦肩而过','顺身穿过敌方弹丸时消除弹丸，返还一段顺身，每轮充能限一次。'],
+ ['顺身',6,1,'后背发凉','从敌人正面顺身穿到背后时，自动转身，下一次普攻伤害翻倍。'],
+ ['力场',1,3,'永不谢幕','力场期间每击杀一个敌人，延长 1 秒，每次最多延长 5 秒。'],
+ ['力场',1,1,'开场清屏','力场开启时清除可消除的敌方弹丸，每枚转成 5 点护盾，最多 30 点。'],
+ ['力场',5,3,'漫画快进','力场期间三个主动技能的冷却倒计时加快 75%。'],
+ ['力场',0,1,'片尾彩蛋','力场内每命中一个不同敌人，结束时回复 5 点生命，最多回复 25 点。'],
+ ['力场',9,2,'最后一页','力场最后 1.5 秒内，直接攻击伤害提高 60%。'],
+ ['连招',7,1,'左脚踩右脚','空中也能开始蓄力飞踢，落地后保留蓄力。1 → 2 仍优先出凌空飞踢。'],
+ ['连招',7,2,'连环追尾','1 → 2 两招命中同一敌人时，在该敌人脚下追加 30 点范围伤害。'],
+ ['连招',9,1,'速写冲击','2 → 1 在半蓄力前出拳，返还冲击拳与飞踢各一半冷却。'],
+ ['连招',6,1,'直达电梯','顺身命中后 1 秒内接飞跃冲击拳，该拳同时攻击身后且伤害提高 30%。'],
+ ['连招',8,2,'预付定金','普攻收尾命中后 2 秒内开始飞踢蓄力，立刻获得 65% 蓄力。']
+],[
+ ['属性',0,2,'第二张脸','每关首次受到致命伤时，保留 1 点生命并无敌 2 秒。坠落除外。'],
+ ['属性',4,5,'破釜沉舟','所有直接攻击伤害 +50%，受到的敌人伤害也提高 20%。'],
+ ['属性',2,4,'脸比命硬','每次受到的敌人伤害最多为生命上限的 10%。'],
+ ['属性',3,2,'禁止追尾','跑速 +25%。连续跑动 1 秒后，获得 1 次抵挡伤害的机会，冷却 8 秒。'],
+ ['属性',5,4,'双倍手速','普攻速度 +60%，第五段命中回复 3 点生命，每套只回一次。'],
+ ['属性',1,2,'自带片头曲','每关开始时力场能量至少为 60 点，能量上限仍为 100。'],
+ ['属性',0,2,'移动水果摊','每关带两颗备用果。生命降至一半以下时自动吃一颗，回血 25 点，间隔 8 秒。'],
+ ['属性',3,2,'连皮带核','吃果子同时获得回血和加速效果，并在原地留下持续 4 秒的区域，每秒回复 5 点。'],
+ ['属性',2,3,'水果刺客','每吃一颗果子，获得三枚果核。接下来三次直接命中各射出一枚，追加 25 点伤害。'],
+ ['属性',5,2,'先吃后付','满血吃生命果时，本局生命上限增加 15 点并回满，本局最多增加 45 点。'],
+ ['属性',1,5,'红线蹦迪','生命不高于 30% 时，直接攻击伤害提高 75%，主动技能冷却倒计时加快 50%。'],
+ ['属性',0,3,'保本理财','每个战区开始时，获得相当于已损失生命 60% 的护盾，离开战区清空。'],
+ ['属性',4,5,'玻璃大炮','生命上限降低 30%，每次直接攻击额外造成目标当前生命 4% 的伤害，单次上限 24 点。'],
+ ['属性',6,1,'空军一号','每次离地可额外跳两次。每次空中跳跃后，下一次空中直接攻击伤害提高 60%，不可叠加。'],
+ ['属性',8,3,'迟到的痛','受到的敌人伤害有一半延迟 3 秒扣除，期间击败任意敌人可免去这笔伤害。'],
+ ['属性',2,1,'交换名片','每 8 秒自动把第一枚碰到你的敌方弹丸弹回，命中敌人造成 60 点伤害。'],
+ ['属性',10,1,'保险生效','每关首次低于一半生命时，冻结周围小怪 3 秒，自己获得 3 秒无敌。'],
+ ['属性',1,1,'合影留念','每区开始记录生命，10 秒后若生命变少，回复差额的 70%。每区只结算一次。'],
+ ['属性',3,3,'走路发电','每跑动 400 距离，获得 12 点能量和 5 点护盾。技能位移不计，护盾最多 30 点。'],
+ ['属性',4,4,'无痛连击','连续 6 秒未受伤后，直接攻击忽略目标一半减伤，且每次命中额外造成 8 点伤害。'],
+ ['属性',5,4,'一视同仁','打中一个敌人时，最近的另一个敌人同时受到本次直接伤害的 60%。每招限一次。'],
+ ['属性',6,4,'越级挑战','直接命中生命比你多的敌人时，额外造成生命差的 10% 伤害，单次上限 25 点。'],
+ ['属性',8,5,'清场拍卖','每击败一名小怪，把本次溢出伤害的两倍转给附近另一名敌人，最多转移 80 点。'],
+ ['属性',2,3,'搬砖冠军','站在地面不移动满 1 秒，获得 35% 减伤和 40% 直接攻击增伤。离开原地后保留 1 秒。'],
+ ['属性',0,4,'不破不立','每次护盾被打破时，震击周围 250 范围造成 65 点伤害。每区开场自带 15 点护盾。'],
+ ['属性',9,4,'催更大队','每累计命中 8 次，刷新剩余冷却最长的主动技能。全都就绪时保留一次刷新。'],
+ ['属性',1,2,'日间充电','每次有效命中同时储存 2 点备用能量，最多 40 点。大招结束后自动转入能量条。'],
+ ['属性',3,2,'头顶施工','从上方踩中可攻击敌人时，反弹起跳并造成 40 点伤害。每个敌人每秒限一次。'],
+ ['属性',4,4,'首领直聘','每次 Boss 开始一条血条时，接下来 5 次直接攻击额外造成该血条上限 3% 的伤害。'],
+ ['属性',10,3,'冠军腰带','每击败一名精英、队长或 Boss，本局直接攻击伤害提高 8%，最多提高 48%。'],
+ ['普攻',8,5,'第五脚，提前播','普攻跳过第三、四段，两拳后直接打出第五段，保留所有收尾强化。'],
+ ['普攻',4,4,'出拳自带字幕','普攻前两拳各打出一个飞行的「砰」字，穿透前方 400 距离，造成该拳等额伤害。'],
+ ['普攻',8,4,'收尾收两次','普攻收尾命中后 0.6 秒内再按普攻，可反向补踢一次，造成收尾 120% 的伤害。'],
+ ['普攻',5,4,'倒着打也行','每套普攻第一拳附带上次收尾伤害的 80%。首次按 25 点收尾计算。'],
+ ['普攻',6,2,'全自动点名','普攻收尾后，按住普攻可瞬移到 300 范围内另一名敌人身前，立即对它开始下一套。'],
+ ['回牙',10,3,'牙齿单飞','大牙每 0.5 秒咬一次附近敌人，造成 12 点伤害。回牙时追加一次 30 点范围咬击。'],
+ ['回牙',10,1,'两排大白牙','最多同时保留两处牙印。按回牙先回最近留下的一处，再按可回上一处，分别出拳。'],
+ ['回牙',1,1,'笑容外包','使用顺身时，若场上没有大牙，在起点留牙 3 秒。每 5 秒可触发一次。'],
+ ['回牙',2,1,'假牙碰瓷','大牙可挡住一次敌方弹丸。挡住后牙齿留在原地，下一次回牙上勾拳伤害变为 3 倍。'],
+ ['回牙',10,2,'牙线切割','回牙瞬移时拉出一根牙线，沿途每个敌人受到 45 点伤害，上勾拳照常结算。'],
+ ['冲击拳',9,2,'拳头先走','飞跃冲击拳额外打出一道穿透拳风，沿前方 480 距离造成 70% 伤害。'],
+ ['冲击拳',9,4,'左右互殴','飞跃冲击拳命中后，在目标背后出现一只反向拳头，造成 90% 伤害并把小怪推回面前。'],
+ ['冲击拳',10,2,'拳头升降机','飞跃冲击拳命中后再按 1 可原地砸下，落地对周围 180 范围造成 55 点伤害。'],
+ ['冲击拳',4,4,'连环上诉','飞跃冲击拳击败敌人后，可在 2 秒内免费再打一拳。每次正常释放最多连追两拳。'],
+ ['冲击拳',9,2,'请勿靠近','飞跃冲击拳结束时留下拳印，2 秒后爆开，造成 50 点范围伤害。再次命中拳印可提前引爆。'],
+ ['飞踢',8,4,'地球是圆的','主动松键打出满蓄飞踢后，沿原路踢回，返程造成 80% 伤害。返程不无敌。'],
+ ['飞踢',8,5,'油门焊死','蓄满后可再蓄 0.6 秒。松键飞踢伤害提高 80%，沿途撞碎可消除的敌方弹丸。'],
+ ['飞踢',3,4,'隔空扔鞋','蓄力时按反方向再松键，留在原地扔出拖鞋，飞行 600 距离，造成飞踢 150% 的伤害。'],
+ ['飞踢',2,3,'边跑边拆','蓄力助跑时每跑过 120 距离，向两侧各踢出一道 20 点伤害的气浪，每次蓄力最多 4 对。'],
+ ['飞踢',8,4,'禁止停车','满蓄飞踢命中后 1 秒内再次按 2，可原地起跳再踢一次，伤害为首踢的 90%，每次蓄力限一次。'],
+ ['顺身',6,4,'全员替身','顺身攻击经过的路径上，0.4 秒后残影再打一次，造成原伤害的 65%。'],
+ ['顺身',6,2,'折返点','用完顺身后 1 秒内按 3，可回到本轮第一段的起点，返程对沿途敌人造成 45 点伤害。'],
+ ['顺身',9,5,'虚线剪裁','顺身上限 +1。同一轮第 3 次穿过同一敌人时，追加 90 点伤害。'],
+ ['顺身',3,3,'拉链合上','每段顺身在起点和终点间留一道裂缝，持续 2 秒。小怪被拉向中点，敌人每秒受到 18 点伤害。'],
+ ['顺身',6,1,'真正的路过','顺身穿过正在出招的敌人时，打断普通小怪并返还该段，连续返还最多 2 次。'],
+ ['力场',1,4,'本集回放','力场结束时，最后 3 次命中的主动技能对原目标再造成 50% 伤害。'],
+ ['力场',1,5,'全彩扉页','开启力场时补满所有主动技能。力场内每种主动技能首次用完后，立即再补满一次。'],
+ ['力场',0,1,'删掉这一页','力场结束时，回复期间损失的生命，最多为生命上限的一半。致命伤仍会导致失败。'],
+ ['力场',5,5,'手绘定格','力场中的小怪和敌方弹丸完全静止。结束后弹丸消散，Boss 仍按原倍率减速。'],
+ ['力场',9,4,'最后一集','力场内直接伤害的 40% 记在各自目标头顶，结束时一次结算。每个目标最多 150 点。'],
+ ['连招',7,5,'成年人全都要','2 → 1 满蓄冲击拳命中后，向前追加一记满蓄飞踢，造成 70% 伤害。'],
+ ['连招',7,3,'三段式谢幕','1 → 2 命中后 1 秒内按 3，免费顺身穿过目标，并在终点追加一次 40 点范围踢击。'],
+ ['连招',9,4,'二次爆稿','2 → 1 的冲击波在外缘留下圆环，0.8 秒后向内收缩，造成原伤害的 80% 并聚拢小怪。'],
+ ['连招',10,3,'牙膏挤一挤','回牙上勾拳命中后的 2 秒内，下一次按 2 直接打出满蓄飞踢，可在空中使用，无视本次冷却。'],
+ ['连招',8,3,'左右开弓','先后使用两个不同的主动技能命中同一目标，下一次普攻直接打收尾，同时攻击前后两侧。']
+]]
+const deck=pools.flatMap((pool,tier)=>pool.map(([kind,pose,unlock,name,effect])=>({tier,kind,pose,unlock,name,effect})))
+const randomTier=()=>{const n=Math.random();return n<.6?0:n<.9?1:2}
+const sample=arr=>arr[Math.floor(Math.random()*arr.length)]
+function draw(owned){
+  const tier=randomTier(),result=[]
+  const cleared=owned.length+1
+  const pool=deck.filter(c=>c.tier===tier&&c.unlock<=cleared&&!owned.includes(c))
+  for(const attr of [true,false,Math.random()<.5]){
+    const options=pool.filter(c=>(c.kind==='属性')===attr&&!result.includes(c))
+    result.push(sample(options))
+  }
+  for(let i=2;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[result[i],result[j]]=[result[j],result[i]]
+  }
+  return result
+}
+const owned=[]
+let options=[],selected=-1
+function show(){
+  const cleared=owned.length+1
+  $('scout').hidden=owned.length===5
+  if(owned.length===5){
+    $('round').textContent='冷面俊男　/　五关试抽完成'
+    $('cards').replaceChildren()
+    $('note').textContent='五关搭配见下方，重开可试其他组合。'
+    $('accept').disabled=false
+    $('accept').textContent='再试五关'
+    return
+  }
+  $('round').textContent='冷面俊男　·　模拟通关 '+cleared+' / 5'
+  $('preview').textContent='第 '+(cleared+1)+' 关预告　小怪生命 ×'+(healthPercent[cleared]/100).toFixed(2)+'　攻击 +'+cleared
+  $('stats').innerHTML=species.map((_,i)=>{
+    const before=enemyStats(i,cleared),after=enemyStats(i,cleared+1)
+    const damage=after.power?before.power+' → '+after.power:'仅鼓舞'
+    return `<tr><td>${after.name}</td><td>${before.hp} → ${after.hp}</td><td>${damage}</td></tr>`
+  }).join('')
+  options=draw(owned)
+  selected=-1
+  $('cards').replaceChildren(...options.map((c,i)=>{
+    const button=document.createElement('button')
+    button.className='card t'+c.tier
+    button.setAttribute('aria-pressed','false')
+    const [x,y,width,height]=poses[c.pose]
+    button.innerHTML=`<span class="art"><svg aria-hidden="true" viewBox="${poses[c.pose].join(' ')}" overflow="hidden"><clipPath id="cut${i}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath><image clip-path="url(#cut${i})" width="1254" height="1254" href="art/hero.png"/></svg></span>
+      <span class="badge">${i+1} · ${tiers[c.tier]}</span><span class="kind">${c.kind==='属性'?'属性':'技能 · '+c.kind}</span>
+      <span class="copy"><strong>${c.name}</strong>${c.effect}</span>`
+    button.onclick=()=>{
+      selected=i
+      Array.from($('cards').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+      $('note').textContent='已选「'+c.name+'」'
+      $('accept').disabled=false
+    }
+    return button
+  }))
+  $('note').textContent='点选一张强化，或按 1 / 2 / 3'
+  $('accept').textContent=owned.length===4?'确认并查看搭配':'确认强化，模拟下一关'
+  $('accept').disabled=true
+}
+function historyList(){
+  $('picked').querySelector('summary').textContent='本局强化　'+owned.length+' / 5'
+  $('picked').querySelector('div').innerHTML=owned.map(c=>`<p><b>${tiers[c.tier]} · ${c.name}</b>　${c.effect}</p>`).join('')
+}
+$('accept').onclick=()=>{
+  if(owned.length===5) return reset()
+  if(selected<0)return
+  owned.push(options[selected])
+  historyList()
+  show()
+}
+function reset(){owned.length=0;historyList();show()}
+$('reset').onclick=reset
+for(const tier of tiers)$('quality').add(new Option(tier))
+for(const kind of new Set(deck.map(c=>c.kind))){
+  if(kind!=='属性')$('kind').add(new Option(kind))
+}
+function catalog(){
+  const quality=$('quality').value,kind=$('kind').value,query=$('search').value.trim().toLowerCase()
+  const matches=deck.filter(c=>
+    (!quality||tiers[c.tier]===quality)&&
+    (!kind||(kind==='技能'?c.kind!=='属性':c.kind===kind))&&
+    (c.name+c.kind+c.effect).toLowerCase().includes(query))
+  $('count').textContent=matches.length+' / '+deck.length
+  $('entries').innerHTML=tiers.map((name,i)=>{
+    const cards=matches.filter(c=>c.tier===i)
+    if(!cards.length)return ''
+    return `<h3 class="t${i}">${name} · ${cards.length} 张</h3>`+
+      cards.map(c=>`<div class="entry"><small>${c.kind}</small><b>${c.name}${owned.includes(c)?' ✓':''}<em>第 ${c.unlock} 关通关后解锁</em></b><span>${c.effect}</span></div>`).join('')
+  }).join('')||'<p>没有匹配的强化，试试其他关键词或筛选条件。</p>'
+  $('catalog').scrollTop=0
+}
+$('filters').oninput=catalog
+$('list').onclick=()=>{
+  catalog()
+  $('catalog').showModal()
+}
+$('close').onclick=()=>$('catalog').close()
+document.addEventListener('keydown',e=>{
+  if(e.repeat||$('catalog').open||e.metaKey||e.ctrlKey||e.altKey)return
+  if(['1','2','3'].includes(e.key)){
+    const card=$('cards').children[Number(e.key)-1]
+    card?.focus()
+    card?.click()
+  }
+  if(e.key==='Enter'&&selected>=0&&owned.length<5&&(!e.target.closest('button')||e.target.closest('.card'))){
+    e.preventDefault()
+    $('accept').click()
+  }
+})
+reset()
+</script>
+</html>
