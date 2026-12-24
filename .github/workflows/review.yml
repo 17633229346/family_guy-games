@@ -1,0 +1,38 @@
+name: Review and merge
+on:
+  workflow_run:
+    workflows: [Game CI, Review event]
+    types: [completed]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: review-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event.issue.pull_request &&
+      ((github.event.comment.user.id == github.event.repository.owner.id && startsWith(github.event.comment.body, '/approve ')) ||
+      github.event.comment.user.id == 199175422))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+      statuses: write
+    steps:
+      # Only load policy from the trusted default branch, never a PR or its artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: await require('./.github/review.cjs').run({ github, context, core })
