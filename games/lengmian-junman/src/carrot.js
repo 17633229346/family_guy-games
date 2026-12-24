@@ -34,7 +34,7 @@ function startCarrot(){
   boss=null
   quest=1;path=farm;span=4920;rebuildFloors()
   mode='play';clock=elapsed=cam=freeze=shake=field=0;started=true
-  held.clear();fx=[];ghosts=[];drops=[];carrots=gathered=0;feed=null;ally=null;bugs=[];jars=[]
+  held.clear();fx=[];ghosts=[];drops=[];carrots=gathered=kills=bossTally=0;feed=null;ally=null;bugs=[];jars=[]
   fruit=[]
   hero.hp=100;hero.energy=min(100,hero.energy||0)
   Object.assign(hero,{x:180,y:554,dir:1,vy:0,ground:true,jumps:0,move:false,act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,edge:0,cd:{punch:0,kick:0,step:0}})
@@ -122,7 +122,7 @@ function tickFeed(dt){
     f.phase='fail'
     mode='lost'
   }
-  p.x=clamp(p.x,path[2][0]+40,path[2][0]+420)
+  if(!f.done)p.x=clamp(p.x,path[2][0]+40,path[2][0]+420)
 }
 function feedPointer(kind,x,y){
   if(!feed||feed.phase!=='play'||mode!=='play')return false
@@ -136,18 +136,27 @@ function feedPointer(kind,x,y){
     feed.power=clamp(Math.hypot(dx,dy)/220,.28,1)
     return true
   }
-  if((kind==='up'||kind==='cancel')&&feed.drag){
+  if(kind==='cancel'&&feed.drag){
+    feed.drag=null
+    return true
+  }
+  if(kind==='up'&&feed.drag){
     throwCarrot(feed.aim,feed.power)
     feed.drag=null
     return true
   }
   return false
 }
-function startRabbit(){
-  stage=3;cam=path[3][0];cleared=false;feed=null;kills=0
+function startRabbit(again=false){
+  if(again)kills=bossTally
+  else bossTally=kills
+  stage=3;cam=path[3][0];cleared=false;feed=null
   enemies=[];shots=[];fruit=[];fx=[];ghosts=[];teeth=null;bugs=[];jars=[]
   field=shake=freeze=0
+  mode='play'
+  held.clear()
   Object.assign(hero,{x:cam+200,y:path[3][2],dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,cd:{punch:0,kick:0,step:0}})
+  if(again){hero.hp=100;hero.energy=0}
   boss={x:cam+980,y:path[3][2],dir:-1,hp:480,max:480,phase:'intro',t:0,rage:false,flash:0,speed:1,rate:1,defense:.15,kind:'rabbit'}
   ally=null
 }

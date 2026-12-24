@@ -17,7 +17,7 @@ const cooldown={punch:2.8,kick:3.8,step:3.2}
 const gain=[8,8,10,12,25]
 const swordGain=[14,16,26]
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
-let drops=[],carrots=0,gathered=0,feed=null,ally=null,bugs=[],jars=[]
+let drops=[],carrots=0,gathered=0,feed=null,ally=null,bugs=[],jars=[],bossTally=0
 const held=new Set()
 function sword(){return cast==='maigei'}
 function edgeBonus(){
@@ -119,7 +119,7 @@ function press(k){
   const p=hero
   if(k==='field'&&(field||p.energy<100))return
   started=true
-  if(feed)return feedPress(k)
+  if(feed&&!feed.done)return feedPress(k)
   if(k==='back'&&teeth){
     p.x=teeth.x;p.y=teeth.y;p.dir=teeth.dir;p.stun=0;p.inv=.45
     p.charge=0;p.vy=-440;p.ground=false;teeth=null
@@ -156,7 +156,7 @@ function press(k){
     p.cd.punch=cooldown.punch
     if(sword()){
       p.vy=-180;p.ground=false;p.jumps=max(1,p.jumps)
-      action('punch',11,.4,260,156,28+edgeBonus(),120)
+      action('thrust',11,.4,260,156,28+edgeBonus(),120)
       label(p.x,p.y-140,'突刺！',yellow)
     }else{
       p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
@@ -173,13 +173,14 @@ function press(k){
 }
 function damage(d,dir,fall=false){
   const p=hero
-  if(!fall&&(p.inv>0||mode!=='play'))return
+  if(!fall&&(p.inv>0||mode!=='play'))return false
   sfx('hit',.68)
   if(!fall&&!sword())teeth={x:p.x,y:p.y,dir:-dir,life:2}
   p.hp=max(0,p.hp-d);p.inv=1.12;p.stun=.24;p.knock=dir*420
   p.vy=-230;p.ground=false;p.act=null;p.charge=p.chain=0
   shake=8;label(p.x,p.y-122,'−'+d,'#ff6971');burst(p.x,p.y-66,'#ff5335')
   if(!p.hp){mode='lost';syncSound()}
+  return true
 }
 function gainEnergy(hard){
   if(field||hero.energy===100)return
@@ -256,8 +257,8 @@ function enemyTick(dt){
           if(e.type===4||e.type===5||e.type===9)e.x=clamp(e.x+e.dir*min(dist,148),road[0]+50,road[1]-50)
           const range=e.type===4||e.type===9?115:e.reach
           if((p.x-e.x)*e.dir>=-32&&abs(p.x-e.x)<range&&p.y>e.y-(e.type===2||e.type===8?64:110)&&p.y<e.y+106){
-            damage(d,e.dir)
-            if(e.type===5&&carrots>0){carrots--;gathered=carrots;label(p.x,p.y-150,'胡萝卜被抢走了！',yellow)}
+            const hurt=damage(d,e.dir)
+            if(hurt&&e.type===5&&carrots>0){carrots--;gathered=carrots;label(p.x,p.y-150,'胡萝卜被抢走了！',yellow)}
           }
           if(e.type===2||e.type===8){shake=6;burst(e.x+e.dir*100,e.y-9,'#ff8b35',72)}
         }
@@ -372,7 +373,6 @@ function step(dt){
     cam+=(clamp(p.x-450,path[2][0],path[2][0])-cam)*(1-Math.exp(-dt*8))
     return
   }
-  if(feed&&feed.done)tickFeed(0)
   enemyTick(dt*(field?.2:1))
   if(ally){
     ally.x+=(p.x-70-ally.x)*(1-Math.exp(-dt*3))

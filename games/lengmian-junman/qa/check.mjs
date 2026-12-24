@@ -299,7 +299,8 @@ try{
     check(boss.hp===boss.max,'rabbit immune while growing')
     boss.phase='stalk';boss.defense=0;boss.hp=1
     action('hit',8,.2,0,160,40);strike(hero.act);strike(hero.act)
-    check(boss.rage&&boss.hp===boss.max&&kills===0,'first rabbit bar is not a kill')
+    const beforeBar=kills
+    check(boss.rage&&boss.hp===boss.max&&kills===beforeBar,'first rabbit bar is not a kill')
     bugs=[{x:hero.x+40,y:hero.y,hp:8,flash:0,dir:-1},{x:hero.x+70,y:hero.y,hp:8,flash:0,dir:-1}]
     hero.dir=1;action('hit',8,.2,0,160,24);strike(hero.act)
     check(bugs.length===0,'one swing clears several cockroaches')
@@ -313,9 +314,187 @@ try{
     boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
     action('hit',8,.2,0,160,40);strike(hero.act);advance(1)
     check(mode==='won'&&boss.hp===0,'second rabbit bar clears the level')
+
+    choose(3);reset();started=true
+    activate('punch');advance(.05)
+    check(hero.act&&hero.act.type==='thrust','maigei thrust')
+    activate('kick')
+    check(hero.act&&hero.act.type!=='air'&&!fx.some(f=>f.text==='凌空飞踢'),'maigei thrust does not chain into flying kick')
+    held.clear();release('punch');release('kick')
+    choose(0);reset();started=true
+    activate('punch');advance(.05)
+    check(hero.act&&hero.act.type==='punch','junman punch')
+    activate('kick')
+    check(hero.act&&hero.act.type==='air','junman punch into flying kick')
+    held.clear();release('punch');release('kick')
+
+    reset();kills=13;startCarrot()
+    check(kills===0&&quest===1,'carrot entry clears previous kills')
+    const wipe=()=>{
+      for(const e of enemies){
+        e.hp=1;hero.x=e.x-46;hero.y=e.floor;hero.dir=1;hero.ground=true;hero.inv=0;hero.act=null
+        action('hit',8,.2,0,180,24);strike(hero.act)
+      }
+    }
+    wipe();check(kills===3,'zone 1 kills')
+    enter(1);wipe();check(kills===6,'first two zones record 6 kills')
+
+    startCarrot();carrots=2;gathered=2
+    const basket=enemies.find(e=>e.type===5)
+    const swing=()=>{
+      basket.dir=1;basket.prep=.001;basket.stun=0;basket.swing=0
+      hero.x=basket.x+36;hero.y=basket.floor;hero.ground=true;hero.stun=0
+      enemyTick(1/60)
+    }
+    hero.inv=0;hero.hp=100
+    const hpBefore=hero.hp
+    swing()
+    check(hero.hp<hpBefore&&carrots===1,'normal basket hit steals a carrot')
+    carrots=2;hero.inv=0;hero.stun=0;hero.hp=100;hero.act=null
+    activate('step');release('step')
+    check(hero.inv>0,'dodge grants invulnerability')
+    const dodgeHp=hero.hp
+    swing()
+    check(hero.hp===dodgeHp&&carrots===2,'dodge invulnerability keeps the carrot')
+    hero.inv=0;hero.hp=100;damage(8,1)
+    check(hero.inv>0,'hit protection starts')
+    const guardHp=hero.hp,guardCarrots=carrots
+    swing()
+    check(hero.hp===guardHp&&carrots===guardCarrots,'hit protection keeps the carrot')
+
+    startCarrot();enter(2)
+    feed.full=feed.need-1;feed.shots=[{x:ally.x,y:ally.y-40,vx:0,vy:10}]
+    tickFeed(.05);advance(2.4)
+    check(feed&&feed.done&&hero.x<=3880,'feeding finishes inside the old clamp')
+    held.add('right')
+    let crossed=false,starts=0,seen=null
+    for(let i=0;i<120*14;i++){
+      if(hero.ground&&hero.x>path[stage][1]-100)press('jump')
+      step(1/120)
+      if(boss){
+        if(seen!==boss){starts++;seen=boss}
+        if(hero.ground&&hero.x>=path[3][0])crossed=true
+      }
+    }
+    held.delete('right')
+    check(crossed&&boss&&boss.kind==='rabbit'&&starts===1,'bridge crossing starts the rabbit fight once')
+    const tally=kills
+    hero.inv=0;hero.stun=0;hero.hp=1;hero.energy=55;held.add('left');damage(30,1)
+    check(mode==='lost'&&hero.hp===0,'rabbit defeat opens the failure screen')
+    activate('accept')
+    check(mode==='play'&&hero.hp===100&&hero.energy===0&&!held.size&&boss&&kills===tally,'retry restores the rabbit fight')
+    const retryX=hero.x,retryPhase=boss.phase
+    held.add('right');advance(.35);held.delete('right')
+    check(hero.x>retryX,'hero moves after retry')
+    advance(1.2)
+    check(boss.phase!==retryPhase||boss.t>1,'boss acts after retry')
+    hero.inv=0;hero.stun=0;hero.hp=1;damage(30,1)
+    check(mode==='lost','second rabbit defeat')
+    activate('reset')
+    check(mode==='play'&&quest===1&&stage===0&&!boss&&hero.hp===100&&kills===0,'restart returns to the carrot start')
+
+    startCarrot();enter(2)
+    feed.full=feed.need;feed.phase='burp';feed.burp=0
+    advance(2.4)
+    check(feed.done,'rabbit fed full')
+    held.add('right')
+    starts=0;seen=null
+    for(let i=0;i<120*14;i++){
+      if(hero.ground&&hero.x>path[stage][1]-100)press('jump')
+      step(1/120)
+      if(boss&&seen!==boss){starts++;seen=boss}
+      if(boss&&hero.ground&&hero.x>=4920)break
+    }
+    held.delete('right')
+    check(boss&&starts===1&&hero.x>=4920,'fed rabbit route reaches zone 4')
+    boss.phase='stalk';boss.defense=0;boss.hp=1
+    const phaseKills=kills
+    hero.x=boss.x-70;hero.dir=1;hero.inv=0
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    check(boss.rage&&kills===phaseKills,'phase change keeps the kill count')
+    hero.inv=0;hero.stun=0;hero.hp=1;damage(30,1)
+    activate('accept')
+    check(mode==='play'&&hero.hp===100&&kills===phaseKills,'continuous retry keeps recorded kills')
+    boss.phase='stalk';boss.defense=0;boss.hp=1;boss.rage=false
+    hero.x=boss.x-70;hero.dir=1
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    check(boss.rage&&kills===phaseKills,'first bar still not a kill after retry')
+    boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
+    hero.x=boss.x-70
+    action('hit',8,.2,0,180,40);strike(hero.act);advance(1)
+    check(mode==='won'&&kills===phaseKills+1,'final rabbit defeat adds one kill')
+
     choose(0);reset()
     return 'Carrot level and maigei OK'
   })
   console.log(extra)
+  const loseToRabbit=async page=>{
+    await page.evaluate(()=>{
+      choose(0);startCarrot();startRabbit();hero.hp=1;damage(30,1);frame()
+    })
+    assert.equal(await page.evaluate(()=>mode),'lost')
+  }
+  await loseToRabbit(p)
+  await p.keyboard.press('Enter')
+  assert.equal(await p.evaluate(()=>mode+' '+hero.hp+' '+(boss&&boss.kind)),'play 100 rabbit')
+  await p.evaluate(()=>{hero.hp=1;damage(30,1);frame()})
+  await p.mouse.click(775,526)
+  assert.equal(await p.evaluate(()=>mode+' '+hero.hp+' '+(!!boss)),'play 100 true')
+  await p.evaluate(()=>{
+    const x=hero.x
+    held.add('right');for(let i=0;i<40;i++)step(1/120);held.delete('right')
+    if(hero.x<=x||boss.phase==='intro'&&boss.t<=0)throw Error('retry input')
+    hero.hp=1;damage(30,1);frame()
+  })
+  await p.mouse.click(496,526)
+  assert.equal(await p.evaluate(()=>mode+' '+quest+' '+stage+' '+!boss+' '+hero.hp),'play 1 0 true 100')
+
+  const canvasPoint=async(page,x,y)=>{
+    const box=await page.locator('canvas').boundingBox()
+    const view=page.viewportSize()
+    if(view.height>view.width){
+      const u=1-y/720,v=x/1280
+      return {x:box.x+u*box.width,y:box.y+v*box.height}
+    }
+    return {x:box.x+x/1280*box.width,y:box.y+y/720*box.height}
+  }
+  const feedShot=async(page,finish)=>{
+    await page.evaluate(()=>{choose(0);startCarrot();enter(2);frame()})
+    const start=await canvasPoint(page,640,360)
+    const end=await canvasPoint(page,760,250)
+    const before=await page.evaluate(()=>({carrots,shots:feed.shots.length}))
+    await page.mouse.move(start.x,start.y)
+    await page.mouse.down()
+    await page.mouse.move(end.x,end.y)
+    const pointerId=await page.evaluate(()=>[...pointers.keys()][0])
+    if(finish==='cancel'){
+      await page.evaluate(id=>{
+        const canvas=document.querySelector('canvas')
+        canvas.dispatchEvent(new PointerEvent('pointercancel',{pointerId:id,bubbles:true}))
+      },pointerId)
+      await page.mouse.up()
+    }else{
+      await page.mouse.up()
+      await page.evaluate(id=>{
+        const canvas=document.querySelector('canvas')
+        canvas.dispatchEvent(new PointerEvent('lostpointercapture',{pointerId:id,bubbles:true}))
+      },pointerId)
+    }
+    const after=await page.evaluate(()=>({carrots,shots:feed.shots.length,drag:feed.drag}))
+    return {before,after}
+  }
+  for(const [page,label] of [[p,'landscape'],[phone,'portrait']]){
+    if(label==='portrait'){
+      await phone.setViewportSize({width:390,height:844})
+      await phone.goto(url);await phone.evaluate(()=>Promise.all(assets))
+    }
+    const cancelled=await feedShot(page,'cancel')
+    assert.equal(cancelled.after.carrots,cancelled.before.carrots,label+' cancel keeps carrots')
+    assert.equal(cancelled.after.shots,cancelled.before.shots,label+' cancel keeps shots')
+    assert.equal(cancelled.after.drag,null,label+' cancel clears drag')
+    const fired=await feedShot(page,'up')
+    assert.equal(fired.after.carrots,fired.before.carrots-1,label+' release spends one carrot')
+    assert.equal(fired.after.shots,fired.before.shots+1,label+' release fires once')
+  }
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}

@@ -191,7 +191,10 @@ function activate(k){
   }else if(k==='reset'||k==='accept'&&(mode==='won'||mode==='lost')){
     clearInput()
     if(mode==='lost'&&feed&&feed.phase==='fail')retryFeed()
-    else if(mode==='lost'&&quest&&boss)startRabbit()
+    else if(mode==='lost'&&quest&&boss){
+      if(k==='reset')startCarrot()
+      else startRabbit(true)
+    }
     else if(mode==='lost'&&quest)startCarrot()
     else if(mode==='won'&&!quest&&k==='accept')startCarrot()
     else reset(k==='accept'&&mode==='lost'&&!!boss)
@@ -248,16 +251,17 @@ canvas.onpointermove=e=>{
     pointers.set(e.pointerId,k);release(old);activate(k)
   }
 }
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+function endPointer(e){
   const k=pointers.get(e.pointerId)
   if(k==='aim'){
     const [x,y]=point(e)
-    feedPointer('up',x+cam,y)
+    feedPointer(e.type==='pointerup'?'up':'cancel',x+cam,y)
     pointers.delete(e.pointerId)
     return
   }
   if(k){pointers.delete(e.pointerId);release(k)}
 }
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
 onkeydown=e=>{
   const k=keys[e.code]
   if(!k||e.metaKey||e.ctrlKey||e.altKey)return
