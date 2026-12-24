@@ -32,8 +32,9 @@ const server=createServer((req,res)=>{
 })
 const browser=await chromium.launch({channel:'chrome'})
 try{
-  const page=await browser.newPage({hasTouch:true,viewport:{width:844,height:390}})
-  page.setDefaultTimeout(10000)
+  const context=await browser.newContext({hasTouch:true,viewport:{width:844,height:390}})
+  context.setDefaultTimeout(10000)
+  const page=await context.newPage()
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -151,7 +152,7 @@ try{
   await child().evaluate(()=>level.win())
   await page.getByText(/通关成功/).waitFor()
   // Leave this page on its reward screen while a second tab replaces the run.
-  const other=await page.context().newPage()
+  const other=await context.newPage()
   await other.goto(base+'boss.html')
   await other.getByText(/强攻/).click()
   await other.getByText('新冒险',{exact:true}).click()
