@@ -1,3 +1,5 @@
+import {offlineFile,screenshotDir} from '../platform/output.mjs'
+import {enter as enterScene} from './scene.mjs'
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
@@ -6,10 +8,10 @@ try{
   const p=await b.newPage({viewport:{width:1280,height:720}})
   const errors=[]
   p.on('pageerror',e=>errors.push(e.stack))
-  const url=pathToFileURL('dist/index.html').href
+  const url=pathToFileURL(offlineFile).href
   await p.addInitScript(()=>{window.requestAnimationFrame=()=>0})
-  await p.goto(url);await p.evaluate(()=>Promise.all(assets))
-  console.log(await p.evaluate(()=>{
+  let levelPage=await enterScene(p,url+'?practice=1')
+  console.log(await levelPage.evaluate(()=>{
     function check(test,key){if(!test)throw Error(key)}
     function advance(time){
       for(let j=0;j<Math.round(time*120);j++)step(1/120)
@@ -123,7 +125,7 @@ try{
     check(mode==='play'&&boss.hp===boss.max&&hero.hp===100&&hero.energy===0,'rematch')
     return 'Mechanics and boss thresholds OK'
   }))
-  const run=await p.evaluate(()=>{
+  const run=await levelPage.evaluate(()=>{
     reset()
     const keysAt=(...ks)=>{
       for(const k of [...held])if(!ks.includes(k)){held.delete(k);release(k)}
@@ -171,9 +173,8 @@ try{
     return {mode,kills,hp:hero.hp,elapsed,phases:[...phases],log:progress.slice(-4)}
   })
   console.log(run);assert.equal(run.mode,'won');assert.equal(run.kills,13);assert(run.phases.includes('beam'))
-  await p.goto(url+'?practice=6')
-  await p.evaluate(()=>Promise.all(assets))
-  assert.deepEqual(await p.evaluate(()=>{
+  levelPage=await enterScene(p,url+'?practice=6')
+  assert.deepEqual(await levelPage.evaluate(()=>{
     const first=()=>[enemies[0].hp,enemies[0].power]
     const start=first()
     enter(2)
@@ -183,7 +184,10 @@ try{
     reset()
     return [start,elite,flag,last,first()]
   }),[[135,14],[330,23],0,[135,14],[135,14]])
-  await p.goto(pathToFileURL('海克斯试抽.html').href)
+  const failedAssets=[]
+  p.on('requestfailed',request=>failedAssets.push(request.url()))
+  await p.goto(pathToFileURL('playground/海克斯试抽.html').href)
+  assert.deepEqual(failedAssets,[],'试抽页面资源加载失败')
   await p.evaluate(()=>{
     const random=Math.random
     for(const [tier,n] of [.3,.6,.9].entries()){
@@ -202,36 +206,35 @@ try{
   })
   const phone=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   phone.on('pageerror',e=>errors.push(e.stack))
-  await phone.goto(url);await phone.evaluate(()=>Promise.all(assets))
+  let mobile=await enterScene(phone,url+'?practice=1')
   const tap=(x,y)=>phone.touchscreen.tap(390-y*390/720,422+(x-640)*390/720)
-  await tap(1220,55);assert.equal(await phone.evaluate(()=>mode),'pause')
-  await tap(775,526);assert.equal(await phone.evaluate(()=>mode),'play')
+  await tap(1220,55);assert.equal(await mobile.evaluate(()=>mode),'pause')
+  await tap(775,526);assert.equal(await mobile.evaluate(()=>mode),'play')
   await tap(1197,638);await phone.waitForTimeout(240)
-  assert(await phone.evaluate(()=>hero.y<530))
-  await phone.waitForFunction(()=>ambient?.loop&&soundCtx.state==='running')
-  assert(await phone.evaluate(()=>ambient.buffer.duration>=ambient.loopEnd-.01))
+  assert(await mobile.evaluate(()=>hero.y<530))
+  await mobile.waitForFunction(()=>ambient?.loop&&soundCtx.state==='running')
+  assert(await mobile.evaluate(()=>ambient.buffer.duration>=ambient.loopEnd-.01))
   await tap(416,55)
-  await phone.waitForFunction(()=>muted&&soundCtx.state==='suspended')
+  await mobile.waitForFunction(()=>muted&&soundCtx.state==='suspended')
   await tap(416,55)
-  await phone.waitForFunction(()=>!muted&&soundCtx.state==='running')
-  await phone.setViewportSize({width:844,height:390});await phone.reload();await phone.evaluate(()=>Promise.all(assets))
-  await phone.screenshot({path:'qa/mobile.png'})
+  await mobile.waitForFunction(()=>!muted&&soundCtx.state==='running')
+  await phone.setViewportSize({width:844,height:390});mobile=await enterScene(phone,url+'?practice=1')
+  await phone.screenshot({path:screenshotDir+'/mobile.png'})
   await phone.touchscreen.tap(422+(530-640)*390/720,638*390/720)
-  assert(await phone.evaluate(()=>!field&&!started&&hero.energy===0))
-  await phone.evaluate(()=>{hero.energy=100;frame()})
+  assert(await mobile.evaluate(()=>!field&&!started&&hero.energy===0))
+  await mobile.evaluate(()=>{hero.energy=100;frame()})
   await phone.touchscreen.tap(422+(530-640)*390/720,638*390/720)
-  assert(await phone.evaluate(()=>field>0&&hero.energy===0))
-  await phone.goto(url+'?practice=boss')
-  await phone.evaluate(()=>Promise.all(assets))
-  assert.equal(await phone.evaluate(()=>boss.phase),'intro')
+  assert(await mobile.evaluate(()=>field>0&&hero.energy===0))
+  mobile=await enterScene(phone,url+'?practice=boss')
+  assert.equal(await mobile.evaluate(()=>boss.phase),'intro')
   await phone.touchscreen.tap(422+(222-640)*390/720,626*390/720)
-  await phone.waitForFunction(()=>boss.phase==='fly'&&boss.bombs.length===1)
-  await phone.screenshot({path:'qa/boss-mobile.png'})
+  await mobile.waitForFunction(()=>boss.phase==='fly'&&boss.bombs.length===1)
+  await phone.screenshot({path:screenshotDir+'/boss-mobile.png'})
   await phone.touchscreen.tap(422+(1220-640)*390/720,55*390/720)
-  assert.equal(await phone.evaluate(()=>mode),'pause')
-  await phone.waitForFunction(()=>soundCtx.state==='suspended')
+  assert.equal(await mobile.evaluate(()=>mode),'pause')
+  await mobile.waitForFunction(()=>soundCtx.state==='suspended')
   await phone.touchscreen.tap(422+(775-640)*390/720,526*390/720)
-  assert.equal(await phone.evaluate(()=>mode),'play')
-  await phone.waitForFunction(()=>soundCtx.state==='running'&&ambient?.loop)
+  assert.equal(await mobile.evaluate(()=>mode),'play')
+  await mobile.waitForFunction(()=>soundCtx.state==='running'&&ambient?.loop)
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}

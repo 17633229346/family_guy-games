@@ -1,27 +1,23 @@
+import {dirname,resolve} from 'node:path'
+import {webDir,archive,offlineFile} from './platform/output.mjs'
+import {catalog,launcher,wrap} from './platform/levels.mjs'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,writeFileSync,readdirSync,mkdirSync,unlinkSync} from 'node:fs'
-import {createHash} from 'node:crypto'
-mkdirSync('dist',{recursive:true})
-let html=readFileSync('src/index.html','utf8')
-const code=['sound','enemies','battle','scene','boss','hud'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n')
-html=html.replace('/* game */',()=>code)
-html=html.replace('/* sound */',readFileSync('art/sound/game.mp3').toString('base64'))
-const files=[]
-for(const key of ['sky','hero','foes','road','boss','fringe','fury']){
-  const data=execFileSync('cwebp',['-quiet','-q','91','art/'+key+'.png','-o','-'],{maxBuffer:8e6})
-  const name=key+'.'+createHash('sha256').update(data).digest('hex').slice(0,10)+'.webp'
-  writeFileSync('dist/'+name,data)
-  html=html.replace('./'+key+'.webp','./'+name)
-  files.push(name)
+import {writeFileSync,readdirSync,mkdirSync,unlinkSync} from 'node:fs'
+import {buildEntry} from './levels/upside-down-street/build.mjs'
+const levels=catalog().filter(l=>l.published)
+for(const dir of [webDir,dirname(archive),dirname(offlineFile)])mkdirSync(dir,{recursive:true})
+const {meta,html,offline,images}=buildEntry()
+levels.unshift(wrap(meta,html))
+const files=[...images.keys()]
+for(const [name,data] of images)writeFileSync(webDir+'/'+name,data)
+for(const {file,bundle} of levels){
+  writeFileSync(webDir+'/'+file,bundle)
+  files.push(file)
 }
-writeFileSync('dist/index.html',html)
-for(const f of readdirSync('dist')){
-  if(/^(sky|hero|road|foes|boss|fringe|fury)\.[a-f0-9]{10}\.webp$/.test(f)&&!files.includes(f))unlinkSync('dist/'+f)
+writeFileSync(webDir+'/index.html',launcher(levels,false))
+for(const f of readdirSync(webDir)){
+  if((/^level-[a-z0-9-]+\.[a-f0-9]{10}\.js$/.test(f)||/^(sky|hero|road|foes|boss|fringe|fury)\.[a-f0-9]{10}\.webp$/.test(f))&&!files.includes(f))unlinkSync(webDir+'/'+f)
 }
-execFileSync('zip',['-X','-q','-FS','../junman.zip','index.html',...files],{cwd:'dist'})
-// Keep the offline copy separate from the size-limited Toy entry.
-for(const file of files){
-  const encoded=readFileSync('dist/'+file).toString('base64')
-  html=html.replace('./'+file,'data:image/webp;base64,'+encoded)
-}
-writeFileSync('倒悬街区-离线试玩.html',html)
+execFileSync('zip',['-X','-q','-FS',resolve(archive),'index.html',...files],{cwd:webDir})
+writeFileSync(offlineFile,launcher([wrap(meta,offline),...levels.slice(1)],true))
+console.log('构建完成',webDir,offlineFile,archive)

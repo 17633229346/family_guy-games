@@ -1,8 +1,3 @@
-const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyJ:'attack',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyK:'field',KeyF:'back',Escape:'pause',KeyP:'pause',Enter:'accept'}
-keys.KeyM='mute'
-const touch=navigator.maxTouchPoints>0
-const pointers=new Map(),down=new Map()
-let buttons=[]
 function hit(x,y,w,h,key){
   buttons.push({x,y,w,h,key})
 }
@@ -14,14 +9,15 @@ function status(){
   move(25,22)
   ribbon(45,4,298,84,ink)
   ribbon(61,39,267,22,'#4e3253')
-  if(p.hp)ribbon(61,39,267*p.hp/100,22,p.hp<30?red:mint,null)
+  if(p.hp)ribbon(61,39,267*p.hp/p.maxHp,22,p.hp<30?red:mint,null)
   ribbon(62,67,242,12,'#4b3852')
   if(field||p.energy)ribbon(62,67,242*(field?field/6:p.energy/100),12,field?'#73eaff':yellow,null)
-  text('冷面俊男',116,21,24,white,0,139,'left')
-  text(p.hp+' / 100',309,21,18,white,0,98,'right')
+  text(fighter.name+' Lv.'+p.level,110,21,20,white,0,121,'left')
+  text(p.hp+' / '+p.maxHp,309,21,18,white,0,98,'right')
   star(56,47,66,13,yellow,ink,4)
   oval(56,47,50,50,'#ff9a33',ink,5);c.clip()
-  c.drawImage(art.hero,100,12,151,144,4,0,105,102);end()
+  const [x,y,w]=fighter.crop
+  c.drawImage(art.portrait,x,y,w,w,5,-3,102,102);end()
   if(field||p.haste)text(field?'力场  '+field.toFixed(1)+'s':'加速  '+hero.haste.toFixed(1)+'s',234,127,22,field?mint:yellow,6)
   if(boss)bossStatus()
   else{
@@ -50,6 +46,7 @@ function status(){
   }
 }
 function skill(key,x,y,w,binding,name,col){
+  if(key==='back'&&run.hero!=='lengmian-junman')name=fighter.trait
   const pressed=held.has(key),cd=hero.cd[key]
   const off=key==='step'?!hero.steps:cd>0||key==='back'&&!teeth||key==='field'&&(field||hero.energy<100)
   hit(x-w/2,y-(touch?64:46),w,touch?128:92,key)
@@ -62,7 +59,7 @@ function skill(key,x,y,w,binding,name,col){
   text(desc,0,touch?0:8,touch?23:21,off?white:ink,0,w-26)
   if(!touch){
     ribbon(-26,-46,52,26,ink)
-    text(binding,0,-33,16,white)
+    text(key==='back'&&run.hero!=='lengmian-junman'?'被动':binding,0,-33,16,white)
   }
   if(key==='step')for(let i=0;i<2;i++)oval(28+i*13,-25,5,5,i<hero.steps?mint:'#5b536c',ink,2)
   end()
@@ -83,7 +80,7 @@ function controls(){
     skill('kick',790,638,127,'','蓄踢','#ffc06a')
     skill('punch',660,638,127,'','冲拳','#ffe191')
     skill('field',530,638,127,'','力场','#ff86b4')
-    if(teeth)skill('back',400,638,127,'','回牙',mint)
+    if(teeth||run.hero!=='lengmian-junman')skill('back',400,638,127,'','回牙',mint)
   }else{
     const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U','冲拳','#ffdd90'],['kick','I','蓄踢','#ffbf69'],['step','O','顺身','#85edff'],['back','F','回牙',mint],['field','K','力场','#ff89ad']]
     opts.forEach(([key,binding,name,col],i)=>skill(key,144+i*124,657,123,binding,name,col))
@@ -92,7 +89,7 @@ function controls(){
   if(!started){
     move(454,424,-.06)
     ribbon(-127,-25,241,48,white)
-    text(touch?'向右走，按住普攻':'D 前进  ·  按住 J 连击',-9,0,21,ink,197)
+    text(touch?'向右走，按住普攻':'D 前进  ·  按住 J 连击',-9,0,21,ink,0,197)
     for(let i=0;i<2;i++)chevron(134+22*i+sin(clock*6)*4,0,yellow)
     end()
   }else if(cleared&&stage<3&&hero.x>roads[stage][1]-355&&hero.ground){
@@ -118,16 +115,24 @@ function modal(){
       '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
       boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
     ]
+    if(run.hero!=='lengmian-junman'){
+      lines[0]=lines[0].split('　F')[0]
+      lines[1]=touch?fighter.desc:'U 冲拳　I 蓄踢　O 顺身　K 力场'
+      lines[2]=fighter.trait+' · '+fighter.desc
+    }
+    if(run.hero==='xiao-cheng-xu')lines[4]='命中攒能，轻击 +5，重击 +15，满 100 可开力场'
     lines.forEach((s,i)=>text(s,640,223+i*43,23,ink,0,621))
   }else{
     boy(640,373,won?15:2)
     text('倒悬街区　 /　击败 '+kills+' 个敌人　 /　用时 '+Math.floor(elapsed)+' 秒',640,422,24,ink)
   }
   function choice(x,key,title,color){
-    ribbon(x-120,493,240,65,color)
-    text(title,x,526,26,ink)
-    hit(x-120,491,240,70,key)
+    const y=key==='levels'?640:526
+    ribbon(x-120,y-33,240,65,color)
+    text(title,x,y,26,ink)
+    hit(x-120,y-35,240,70,key)
   }
+  if(!practice)choice(640,'levels',preview?'返回调试 [L]':'返回菜单 [L]',yellow)
   const retry=boss&&!won
   if(pause||retry)choice(496,'reset','从头开始','#ddd5f0')
   choice(pause||retry?775:640,'accept',pause?'继续战斗':retry?'重战凶鸡':'再来一局',mint)
@@ -140,79 +145,6 @@ function frame(){
   if(mode==='play')controls()
   else {buttons=[];modal()}
 }
-function clearInput(){
-  pointers.clear();down.clear();held.clear()
-}
-function activate(k){
-  if(!k)return
-  if(k==='mute'){
-    muted=!muted
-    if(!muted&&mode==='play')unlockSound()
-  }else if(k==='reset'||k==='accept'&&(mode==='won'||mode==='lost')){
-    clearInput();reset(k==='accept'&&mode==='lost'&&!!boss)
-  }else if(mode==='pause'&&(k==='pause'||k==='accept')){
-    mode='play';clearInput()
-  }else if(k==='pause'&&mode==='play'){
-    mode='pause';clearInput()
-  }else if(mode==='play'&&k!=='accept'&&!held.has(k)){
-    held.add(k);press(k)
-  }
-  syncSound();frame()
-}
-function release(k){
-  if([...pointers.values(),...down.values()].includes(k))return
-  held.delete(k)
-  if(k==='kick'&&hero.charge&&mode==='play')finishCharge(false)
-}
-function target(e){
-  const r=canvas.getBoundingClientRect()
-  const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
-  const rotated=r.height>r.width
-  const x=1280*(rotated?v:u),y=720*(rotated?1-u:v)
-  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)?.key
-}
-canvas.onpointerdown=e=>{
-  const k=target(e)
-  if(!k||e.button!==0)return
-  unlockSound()
-  canvas.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId,k);activate(k)
-}
-canvas.onpointermove=e=>{
-  const k=target(e),old=pointers.get(e.pointerId)
-  canvas.style.cursor=k?'pointer':'default'
-  if(['left','right'].includes(old)&&['left','right'].includes(k)&&old!==k){
-    pointers.set(e.pointerId,k);release(old);activate(k)
-  }
-}
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  const k=pointers.get(e.pointerId)
-  if(k){pointers.delete(e.pointerId);release(k)}
-}
-onkeydown=e=>{
-  const k=keys[e.code]
-  if(!k||e.metaKey||e.ctrlKey||e.altKey)return
-  e.preventDefault()
-  if(e.repeat)return
-  unlockSound()
-  down.set(e.code,k);activate(k)
-}
-onkeyup=e=>{const k=down.get(e.code);down.delete(e.code);release(k)}
-onblur=()=>{if(started&&mode==='play')activate('pause');clearInput()}
-document.onvisibilitychange=()=>{if(document.hidden)onblur()}
-function resize(){
-  const z=clamp(max(innerWidth,innerHeight)*devicePixelRatio/1280,1,2)
-  canvas.width=Math.round(1280*z);canvas.height=Math.round(720*z)
-}
-let previous
-function loop(now){
-  const dt=min(.067,(now-(previous||now))/1000);previous=now
-  const count=Math.ceil(dt*120)
-  for(let i=0;i<count;i++)step(dt/count)
-  frame()
-  requestAnimationFrame(loop)
-}
-const practice=new URL(document.URL).searchParams.get('practice')
 const chapter=Number.isInteger(+practice)&&+practice>=1&&+practice<=healthPercent.length?+practice:1
 reset(practice==='boss')
 Promise.all(assets).then(()=>{

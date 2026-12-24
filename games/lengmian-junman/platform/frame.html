@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17112a;color:white;font:18px system-ui}
+#game{min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;padding:15px}
+button{font:inherit;touch-action:manipulation;border:0;border-radius:12px;background:#74ffce;color:#18132b;font-weight:bold;padding:12px;margin:4px}
+button:disabled{opacity:.5}
+</style>
+<main id="game"></main>
+<script>
+'use strict'
+/* runtime */
+const level=(()=>{
+  const player=Combat.player()
+  const defeated=new WeakSet()
+  const healthBars=new WeakMap()
+  let kills=0,ended=false
+  function finish(type){
+    if(ended)return
+    ended=true
+    send(type,kills,player.hp)
+  }
+  return Object.freeze({
+    root:document.getElementById('game'),assets:Object.freeze(/* assets */),
+    player,character:fighter,run,
+    get kills(){return kills},
+    boss(...bars){
+      if(!bars.length||!bars.every(hp=>Number.isSafeInteger(hp)&&hp>0))throw Error('每条血量须为正整数')
+      const target={hp:bars[0],bar:1}
+      healthBars.set(target,bars)
+      return target
+    },
+    attack(damage){return {damage,hit:new Set()}},
+    hit(action,target,ultimate=false){
+      if(ended||defeated.has(target)||!Combat.hit(player,action,target,ultimate))return false
+      target.hp=Math.max(0,target.hp-Math.round(action.damage*player.attack))
+      if(target.hp===0){
+        // Keep the target in this attack's hit set across bar transitions.
+        const bars=healthBars.get(target)
+        if(bars&&target.bar<bars.length){
+          target.hp=bars[target.bar]
+          target.bar++
+          return true
+        }
+        defeated.add(target)
+        Combat.reward(player,++kills)
+      }
+      return true
+    },
+    ultimate:()=>Combat.ultimate(player),
+    win:()=>finish('win'),lose:()=>finish('lose'),exit:()=>finish('exit')
+  })
+})()
+</script>
+<script>
+'use strict'
+;(()=>{
+/* game */
+})()
+</script>

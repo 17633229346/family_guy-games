@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 GAMES = {
-    "lengmian-junman": ("junman.zip", "poster.jpg"),
+    "lengmian-junman": ("output/release/junman.zip", "poster.jpg"),
     "bite-five": ("bite-five.zip", "poster.png"),
 }
 
@@ -36,7 +36,7 @@ def check(slug, doctor):
         for path in files:
             if path == "index.html":
                 continue
-            if slug == "bite-five" or not re.fullmatch(r"[a-z]+\.[0-9a-f]{10}\.webp", path):
+            if slug == "bite-five" or not re.fullmatch(r"(?:[a-z]+\.[0-9a-f]{10}\.webp|level-[a-z][a-z0-9-]{0,39}\.[0-9a-f]{10}\.js)", path):
                 raise ValueError(f"{slug}: unexpected file {path}")
 
 
@@ -45,5 +45,17 @@ if __name__ == "__main__":
     # --no-renames includes both games when a file moves between them.
     diff = subprocess.check_output(["git", "diff", "--name-only", "--no-renames",
                                     "-z", "HEAD^1", "HEAD"])
-    for slug in sorted(affected(diff.decode().rstrip("\0").split("\0"))):
+    paths = diff.decode().rstrip("\0").split("\0")
+    prefix = "games/lengmian-junman/"
+    areas = set()
+    for path in paths:
+        if path.startswith(prefix):
+            parts = path[len(prefix):].split("/")
+            area = "/".join(parts[:2]) if parts[0] in ("levels", "characters") else "公共文件"
+            areas.add(area if re.fullmatch(r"[a-z0-9/-]+", area) else "公共文件")
+    if areas:
+        print("冷面俊男改动范围", ", ".join(sorted(areas)), flush=True)
+        if len(areas) > 1:
+            print("::warning::改动涉及多个目录，请负责人核对关卡归属和公共接口。", flush=True)
+    for slug in sorted(affected(paths)):
         check(slug, doctor)
