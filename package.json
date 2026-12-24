@@ -1,0 +1,9 @@
+{
+  "name": "junman",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node qa/check.mjs"
+  },
+  "devDependencies": {"playwright-core":"1.66.1"}
+}

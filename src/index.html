@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17112a">
+<title>冷面俊男历险记 Demo试玩</title>
+<style>
+*{margin:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{overflow:hidden;background:#17112a}
+canvas{display:block;position:absolute;left:50%;top:50%;width:min(100vw,177.7778dvh);aspect-ratio:16/9;transform:translate(-50%,-50%);outline:none}
+@media(orientation:portrait){canvas{width:min(100dvh,177.7778vw);transform:translate(-50%,-50%) rotate(90deg)}}
+</style>
+<canvas width="1280" height="720" aria-label="冷面俊男历险记，左右移动，空格跳跃，J 攻击，M 静音，Esc 暂停查看操作"></canvas>
+<script>
+'use strict'
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const art={}
+const assets=Object.entries({sky:'./sky.webp',hero:'./hero.webp',foes:'./foes.webp',road:'./road.webp',boss:'./boss.webp',fringe:'./fringe.webp',fury:'./fury.webp'}).map(async ([k,src])=>{
+  const im=art[k]=new Image()
+  im.src=src
+  await im.decode()
+})
+/* game */
+</script>
+</html>
