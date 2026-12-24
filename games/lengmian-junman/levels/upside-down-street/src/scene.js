@@ -47,35 +47,34 @@ const enemyFrames=[
 function boy(x,y,n,dir=1){
   const [u,v,w,h]=frames[n],s=.546
   move(x,y,0,dir*s,s)
-  c.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
-  end()
-}
-function stamp(img,sx,sy,sw,sh,x,y,scale,dir=1){
-  move(x,y,0,dir*scale,scale)
-  c.drawImage(img,sx,sy,sw,sh,-sw/2,-sh+6,sw,sh)
-  end()
-}
-function drawHero(x,y,n,dir=1){
-  if(cast==='maigei'){
+  if(run.hero==='lengmian-junman')c.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
+  else if(run.hero==='maigei'){
     const pose=Math.max(0,Math.min(15,n|0))
-    stamp(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,x,y,.68,dir)
-  }else if(cast==='qiao'||cast==='xiao'){
-    const map=[0,1,2,3,4,4,4,4,5,5,6,5,6,4,7,1]
-    const pose=map[Math.max(0,Math.min(15,n|0))]
-    stamp(art[cast],(pose%4)*320,Math.floor(pose/4)*360,320,360,x,y,.5,dir)
-  }else boy(x,y,n,dir)
+    c.drawImage(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,-88,-170,176,176)
+  }else{
+    // Shared pose timing, distinct silhouettes for the two prototype fighters.
+    const flower=run.hero==='qiao-bu-re',coat=flower?'#30283b':'#576fdc'
+    const stride=n>=4&&n<=7?sin(n*PI/2)*46:n===3?32:12
+    const kick=n===12?118:0,reach=[8,9,10,11,13].includes(n)?94:0
+    for(const side of [-1,1]){
+      const foot=side*(stride+18)+(side>0?kick:0),top=side>0?-kick*.7:0
+      line([side*18,-106,foot,top-12],ink,39)
+      line([side*18,-106,foot,top-12],flower?'#657991':'#38304b',31)
+      oval(foot+6,top-10,26,12,white,ink,4)
+    }
+    oval(0,-139,51,61,coat,ink,5)
+    for(const side of [-1,1]){
+      const dx=side>0?58+reach:-48,dy=n===11?-254:-128-reach*.45
+      line([side*34,-164,dx,dy],ink,34);line([side*34,-164,dx,dy],coat,25)
+      oval(dx,dy,18,18,'#ffdaa6',ink,4)
+    }
+    const [cx,cy,size]=fighter.crop
+    c.save();oval(0,-229,62,62,white,ink,7);c.clip()
+    c.drawImage(art.portrait,cx,cy,size,size,-62,-291,124,124);c.restore()
+  }
+  end()
 }
 function city(){
-  if(quest){
-    c.drawImage(art.farm,-((cam*.12)%180),0,1460,720)
-    if(boss)rect(0,0,1280,720,boss.rage?'#840c3752':'#3a12632e')
-    if(field){
-      const g=c.createRadialGradient(hero.x-cam,hero.y-83,25,hero.x-cam,hero.y-83,894)
-      g.addColorStop(0,'#8935e751');g.addColorStop(1,'#111142ec')
-      rect(0,0,1280,720,g)
-    }
-    return
-  }
   c.drawImage(art.sky,-cam*880/4270,0,2160,720)
   if(boss)rect(0,0,1280,720,boss.rage?"#840c3752":"#3a12632e")
   if(field){
@@ -116,41 +115,11 @@ function city(){
     end()
   }
 }
-function drawCrate(x,y,w){
-  const floor=path[2][2],top=16,side=14
-  oval(x+w/2+4,floor+5,w*.5,9,'#1a102866')
-  poly([x+w-3,y+top-2,x+w+side,y+2,x+w+side,floor-10,x+w-3,floor],'#8d5428',ink,5)
-  poly([x+3,y+top,x+w-3,y+top-3,x+w-3,floor,x+3,floor+2],'#c98445',ink,5)
-  poly([x+3,y+top,x+20,y-4,x+w+side-2,y-8,x+w-3,y+top-3],'#e2b56a',ink,5)
-  for(let i=1;i<4;i++){
-    const yy=y+top+(floor-y-top)*i/4
-    line([x+10,yy,x+w-10,yy-2],'#8a4e24',3)
-    line([x+w-1,yy-3,x+w+side-4,yy-8],'#6d3c1c',3)
-  }
-  line([x+18,y+top+4,x+w-16,floor-8],'#7a431f',3)
-  line([x+w-18,y+top+2,x+16,floor-8],'#7a431f',3)
-  line([x+16,y+6,x+w+side-8,y],'#f0d19a',2)
-  for(const [bx,by] of [[x+6,y+top+4],[x+w-24,y+top],[x+6,floor-22],[x+w-24,floor-24]]){
-    poly([bx,by,bx+18,by-1,bx+17,by+16,bx-1,by+17],'#4e3b30',ink,3)
-    oval(bx+5,by+8,2.4,2.4,'#1c120c')
-    oval(bx+13,by+7,2.4,2.4,'#1c120c')
-  }
-}
 function landscape(){
   for(const [x,y,w,i] of floors){
-    if(boss&&y!==(quest?path[3][2]:arenaY))continue
+    if(boss&&y!==arenaY)continue
     if(x>cam+1290||x+w<cam-10)continue
-    if(quest){
-      if(y===path[i][2]){
-        rect(x,y,w,78,'#b56a38')
-        c.drawImage(art.cart,60,455,1160,200,x,y-10,w,70)
-      }else{
-        rect(x,y,w,28,'#8d4e28')
-        c.drawImage(art.cart,80,470,1120,160,x,y-6,w,36)
-      }
-      continue
-    }
-    if(y===path[i][2]){
+    if(y===roads[i][2]){
       c.drawImage(art.road,0,150,1774,315,x,y-28,w,194)
       // High contrast safety sign at each broken edge.
       if(i<3){
@@ -175,45 +144,7 @@ function landscape(){
     oval(10,-22,10,5,mint,ink,2);oval(-9,-6,4,5,white)
     star(21,-16,7,4,white);end()
   }
-  if(quest){
-    for(const d of drops){
-      if(d.used)continue
-      move(d.x,d.y)
-      oval(0,0,8,16,'#ff8a2a',ink,3)
-      line([0,-14,4,-24],mint,3)
-      end()
-    }
-    if(stage<2){
-      const cageX=path[stage][1]-90,cageY=path[stage][2]
-      const open=stage===1&&ally
-      stamp(art.bunnies,open?320:0,640,320,320,cageX,cageY,.42,1)
-      if(stage===0)stamp(art.cart,0,20,1280,400,cageX-40,cageY,.28,1)
-    }
-    if(ally&&stage!==2)stamp(art.bunnies,0,0,320,320,ally.x,ally.y,.48,1)
-    if(stage===2){
-      for(const [x,y,w] of path[2][3])drawCrate(x,y,w)
-    }
-    if(feed){
-      const mood=feed.phase==='evil'||feed.phase==='done'||ally.mood==='evil'?2:0
-      stamp(art.bunnies,mood*320,0,320,320,ally.x,ally.y,.5,1)
-      stamp(art.bunnies,640,640,320,320,ally.x-78,ally.y,.28,1)
-      for(const s of feed.shots){
-        move(s.x,s.y,Math.atan2(s.vy,s.vx))
-        oval(0,0,16,8,'#ff8a2a',ink,3);end()
-      }
-      if(feed.drag||feed.charge){
-        const ang=feed.aim,pow=feed.power
-        c.setLineDash([8,8])
-        let px=hero.x+36,py=hero.y-78,vx=cos(ang)*(420+380*pow),vy=sin(ang)*(420+380*pow)
-        for(let i=0;i<18;i++){
-          vy+=980/30;px+=vx/30;py+=vy/30
-          oval(px,py,3,3,yellow)
-        }
-        c.setLineDash([])
-      }
-    }
-  }
-  if(!quest&&cam>3960&&!boss){
+  if(cam>3960&&!boss){
     move(5400,413)
     for(let i=0;i<5;i++){
       c.shadowBlur=20;c.shadowColor=mint
@@ -225,7 +156,6 @@ function landscape(){
   }
 }
 function monsters(){
-  if(quest)return raiders()
   for(const e of enemies){
     if(e.type===3){
       const x=e.x,y=e.y-44
@@ -283,65 +213,10 @@ function monsters(){
     oval(0,0,16,12,'#16d1ef',ink,4);star(0,0,11,5,white);end()
   }
 }
-function raiders(){
-  for(const e of enemies){
-    if(e.type===7){
-      oval(e.x,e.y-8,420,28,'#ffde391c','#ffe57d99',2)
-    }
-    if(!e.prep)continue
-    const power=1-e.prep/e.wind
-    if(e.type===6){
-      c.setLineDash([8,8])
-      line([e.x,e.y-55,hero.x,hero.y-60],'#ff254f',2+power*3);c.setLineDash([])
-    }else if(e.type!==7){
-      move(e.x,e.y,0,e.dir,1)
-      const l=e.reach
-      poly([-15,0,l,0,l-7,-19,-9,-19],'#ff0a414d',red,2)
-      rect(0,-13,l*power,9,'#ff2245');end()
-    }
-  }
-  for(const e of enemies){
-    const col=e.type-5,row=e.swing>0||e.prep>0?1:0
-    const s=e.h/210
-    oval(e.x,e.floor,46,7,'#100d316b')
-    if(e.flash)c.filter='brightness(3)'
-    stamp(art.raiders,col*300,row*300,300,300,e.x,e.y,s,-e.dir)
-    c.filter='none'
-    const bar=e.type>=8?120:84,top=e.y-e.h-18
-    rect(e.x-bar/2-2,top-3,bar+4,11,ink)
-    rect(e.x-bar/2,top,bar*e.hp/e.max,5,e.type===7?yellow:red)
-    if(e.type>=7||e.buff)text(e.name+(e.buff?' ↑':''),e.x,top-18,17,e.buff||e.type===7?yellow:white,5)
-    if(e.prep)text('!',e.x,top-40,36,yellow,6)
-  }
-  for(const s of shots){
-    move(s.x,s.y,Math.atan2(s.vy,s.vx))
-    oval(0,0,14,8,s.carrot?'#ff8a2a':'#16d1ef',ink,3);end()
-  }
-}
-function drawRabbit(){
-  const b=boss
-  if(!b)return
-  const cell=b.rage?2:1
-  const s=b.phase==='intro'?0.7:1.05
-  if(b.flash)c.filter='brightness(2.4)'
-  stamp(art.bunnies,cell*320,0,320,320,b.x,b.y+(b.phase==='leap'?0:0),s,-b.dir)
-  c.filter='none'
-  for(const jar of jars)stamp(art.bunnies,640,320,320,320,jar.x,jar.y,.38,1)
-  for(const bug of bugs){
-    oval(bug.x,bug.y,28,6,'#100d316b')
-    if(bug.flash)c.filter='brightness(3)'
-    stamp(art.bunnies,320,320,320,320,bug.x,bug.y,.34,-bug.dir)
-    c.filter='none'
-  }
-  for(const s of shots){
-    move(s.x,s.y)
-    oval(0,0,12,7,'#ff8a2a',ink,3);end()
-  }
-}
-function fighter(){
+function drawFighter(){
   const p=hero,a=p.act
   for(const g of ghosts){
-    c.globalAlpha=.4*(1-(clock-g.t)/.17);drawHero(g.x,g.y,g.pose,g.dir)
+    c.globalAlpha=.4*(1-(clock-g.t)/.17);boy(g.x,g.y,g.pose,g.dir)
   }
   c.globalAlpha=1
   if(teeth){
@@ -357,7 +232,7 @@ function fighter(){
   if(p.charge===1||field){c.shadowColor=field?mint:yellow;c.shadowBlur=22}
   if(p.charge===1)c.filter='sepia(1) saturate(4) brightness(1.4)'
   if(p.inv&&sin(clock*37)>0)c.globalAlpha=.57
-  drawHero(p.x,p.y,pose,p.dir)
+  boy(p.x,p.y,pose,p.dir)
   c.restore()
   if(field>5.72){
     move(p.x+26*p.dir,p.y-105)
@@ -382,9 +257,9 @@ function scene(){
   city()
   move(-cam+shake*sin(clock*177),shake*cos(clock*212))
   landscape()
-  if(boss)quest?drawRabbit():drawBoss()
+  if(boss)drawBoss()
   else monsters()
-  fighter()
+  drawFighter()
   for(const f of fx){
     const v=f.age/f.end
     move(f.x,f.y-(f.text?67*v:0),-.11)

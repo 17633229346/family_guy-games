@@ -1,20 +1,8 @@
-// Only existing assets, documentation and small presentation fixes qualify.
+// Game logic and all level assets require the owner's review, even for a one-line edit.
 function small(files) {
-  if (!files.length || files.length > 4) return false
-  let lines = 0
-  for (const f of files) {
-    if (f.status !== 'modified') return false
-    if (/^(README\.md|docs\/[\w-]+\.md)$/.test(f.filename)) continue
-    const match = /^games\/(lengmian-junman|bite-five)\/(.+)$/.exec(f.filename)
-    if (!match) return false
-    const [, game, path] = match
-    if (/^(README\.md|icon\.png|poster\.(png|jpg))$/.test(path)) continue
-    if (game !== 'lengmian-junman') return false
-    if (/^art\/((sky|road)\.png|sound\/game\.mp3)$/.test(path)) continue
-    if (!/^src\/(hud|scene|sound)\.js$/.test(path) || !f.patch) return false
-    lines += f.changes
-  }
-  return lines <= 20
+  return files.length > 0 && files.length <= 4 && files.every(f =>
+    f.status === 'modified' &&
+    /^(README\.md|docs\/[\w-]+\.md|games\/(lengmian-junman|bite-five)\/(README\.md|icon\.png|poster\.(png|jpg)))$/.test(f.filename))
 }
 
 // 17633229346 remains the reviewer when the repository moves to an organization.
