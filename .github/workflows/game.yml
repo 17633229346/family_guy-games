@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
@@ -25,20 +26,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y webp zip
           google-chrome --version
-          npm ci --ignore-scripts
       - run: node --test qa/review.test.cjs
-      - run: npm run build
-      - run: npm test
-      - name: Check the production package
+      - name: Build, test and validate affected games
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/bilibili/toy/282c451c6af7e54bdb81c61b4a4ac84a8c4378e3/skills/toy/scripts/toy_doctor.py -o /tmp/toy_doctor.py
           echo '72f14367f55e99639fbf9641a7b35325e223504f3909cc09e3e79ead7c5f3d06  /tmp/toy_doctor.py' | sha256sum -c -
-          python3 -I /tmp/toy_doctor.py junman.zip --require-root-index --poster poster.jpg --slug lengmian-junman
-          python3 - <<'PY'
-          import re, zipfile
-          with zipfile.ZipFile('junman.zip') as package:
-              files = package.namelist()
-              assert len(files) == len(set(files)) <= 100, 'Too many or duplicate files'
-              for path in files:
-                  assert path == 'index.html' or re.fullmatch(r'[a-z]+\.[0-9a-f]{10}\.webp', path), path
-          PY
+          python3 -I qa/games.py /tmp/toy_doctor.py

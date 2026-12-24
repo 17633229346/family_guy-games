@@ -17,7 +17,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
       (github.event.issue.pull_request &&
-      ((github.event.comment.user.id == github.event.repository.owner.id && startsWith(github.event.comment.body, '/approve ')) ||
+      ((github.event.comment.user.id == 115882150 && startsWith(github.event.comment.body, '/approve ')) ||
       github.event.comment.user.id == 199175422))
     runs-on: ubuntu-24.04
     timeout-minutes: 6
