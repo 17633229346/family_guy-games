@@ -157,7 +157,7 @@ function drawSelect(){
     const x=150+i*270
     ribbon(x,170,230,360,i===pick?yellow:white)
     if(i===3)c.drawImage(art.faces,978,128,290,340,x+10,190,210,250)
-    else c.drawImage(art.faces,20+i*315,40,290,360,x+10,190,210,250)
+    else c.drawImage(art.faces,20+i*315,[120,113,124][i],290,360,x+10,190,210,250)
     text(row[1],x+115,470,26,ink)
     hit(x,170,230,360,'pick'+i)
   })
