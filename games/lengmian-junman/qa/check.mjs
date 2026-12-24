@@ -206,7 +206,8 @@ try{
   const tap=(x,y)=>phone.touchscreen.tap(390-y*390/720,422+(x-640)*390/720)
   assert.equal(await phone.evaluate(()=>mode),'select')
   await tap(960,300);await tap(640,595)
-  assert.equal(await phone.evaluate(()=>cast),'chengxin')
+  assert.equal(await phone.evaluate(()=>cast),'maigei')
+  assert.equal(await phone.evaluate(()=>roster[3][1]),'麦给')
   await tap(1220,55);assert.equal(await phone.evaluate(()=>mode),'pause')
   await tap(775,526);assert.equal(await phone.evaluate(()=>mode),'play')
   await tap(1197,638);await phone.waitForTimeout(240)
@@ -242,7 +243,7 @@ try{
   const extra=await p.evaluate(()=>{
     function check(test,key){if(!test)throw Error(key)}
     function advance(time){for(let j=0;j<Math.round(time*120);j++)step(1/120)}
-    choose(3);reset();check(cast==='chengxin'&&sword(),'chengxin selected')
+    choose(3);reset();check(cast==='maigei'&&sword()&&roster[3][1]==='麦给','maigei selected')
     started=true
     activate('attack');advance(.05)
     check(hero.act&&hero.act.damage===swordGain[0]&&hero.combo===1,'sword combo starts')
@@ -251,6 +252,11 @@ try{
     const hp=enemies[0].hp
     attack();strike(hero.act);strike(hero.act)
     check(enemies[0].hp===hp-swordGain[0],'sword hit once')
+    reset();choose(3);started=true;activate('step');advance(.05)
+    check(hero.edge===1,'dodge arms jianxin')
+    hero.x=enemies[0].x-80;const edged=enemies[0].hp
+    attack();strike(hero.act)
+    check(enemies[0].hp===edged-swordGain[0]-6&&hero.edge===0,'jianxin adds 6 once')
     hero.energy=0;attack();strike({...hero.act,hit:new Set()})
     reset();choose(0)
     check(!sword()&&gain[4]===25,'junman combo unchanged')
@@ -308,7 +314,7 @@ try{
     action('hit',8,.2,0,160,40);strike(hero.act);advance(1)
     check(mode==='won'&&boss.hp===0,'second rabbit bar clears the level')
     choose(0);reset()
-    return 'Carrot level and chengxin OK'
+    return 'Carrot level and maigei OK'
   })
   console.log(extra)
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')

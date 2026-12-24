@@ -8,7 +8,7 @@ const roster=[
   ['junman','冷面俊男'],
   ['qiao','翘不惹'],
   ['xiao','萧承煦'],
-  ['chengxin','橙心']
+  ['maigei','麦给']
 ]
 let pick=0
 function choose(i){

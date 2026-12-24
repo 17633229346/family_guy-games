@@ -87,10 +87,97 @@ def grid(frames, cols, cell):
     return sheet
 
 
-def main():
-    hero = erase_chest_hearts(flood_key(Image.open(SRC / 'chengxin_sheet2.jpg')))
-    hero.save(OUT / 'chengxin.png')
+def keep_figure(im, min_area=80):
+    """Drop neighbor-cell fragments left by a loose sprite grid."""
+    im = im.convert('RGBA')
+    w, h = im.size
+    px = im.load()
+    seen = bytearray(w * h)
+    blobs = []
+    for y in range(h):
+        for x in range(w):
+            i = y * w + x
+            if seen[i] or px[x, y][3] < 20:
+                continue
+            q = deque([(x, y)])
+            seen[i] = 1
+            cells = []
+            while q:
+                cx, cy = q.popleft()
+                cells.append((cx, cy))
+                for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                    if 0 <= nx < w and 0 <= ny < h:
+                        j = ny * w + nx
+                        if not seen[j] and px[nx, ny][3] >= 20:
+                            seen[j] = 1
+                            q.append((nx, ny))
+            if len(cells) >= min_area:
+                blobs.append(cells)
+    if not blobs:
+        return im
+    blobs.sort(key=len, reverse=True)
+    keep = set(blobs[0])
+    # Sword tips and motion marks can separate from the body by a pixel or two.
+    for blob in blobs[1:]:
+        if len(blob) >= max(min_area, len(blobs[0]) // 18):
+            keep.update(blob)
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    dest = out.load()
+    for x, y in keep:
+        dest[x, y] = px[x, y]
+    return out
 
+
+def key_paper(im, tol=34):
+    im = im.convert('RGBA')
+    px = im.load()
+    w, h = im.size
+    corners = [px[2, 2], px[w - 3, 2], px[2, h - 3], px[w - 3, h - 3]]
+    br = sum(c[0] for c in corners) // 4
+    bg = sum(c[1] for c in corners) // 4
+    bb = sum(c[2] for c in corners) // 4
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if abs(r - br) <= tol and abs(g - bg) <= tol and abs(b - bb) <= tol:
+                px[x, y] = (r, g, b, 0)
+    return im
+
+
+def pack_maigei():
+    sheet = flood_key(Image.open(SRC / 'maigei_sheet2.jpg'))
+    w, h = sheet.size
+    cw, ch = w // 4, h // 4
+    frames = []
+    for row in range(4):
+        for col in range(4):
+            cell = keep_figure(sheet.crop((col * cw, row * ch, (col + 1) * cw, (row + 1) * ch)))
+            frames.append(fit(cell, 256))
+    grid(frames, 4, 256).save(OUT / 'maigei.png')
+
+    faces = Image.open(OUT / 'faces.png').convert('RGBA')
+    bust = key_paper(Image.open(SRC / 'maigei_face.jpg'))
+    box = bust.split()[-1].getbbox()
+    bust = bust.crop(box)
+    target_h = 400
+    scale = target_h / bust.height
+    bust = bust.resize((max(1, int(bust.width * scale)), target_h), Image.Resampling.LANCZOS)
+    slot = 960
+    # Clear the old fourth portrait with the sheet's own paper grain.
+    paper = faces.crop((0, 600, 320, 720))
+    for top in range(0, 720, 120):
+        faces.paste(paper, (slot, top))
+    x = slot + (320 - bust.width) // 2
+    y = 148
+    faces.paste(bust, (x, y), bust)
+    # Drop leftover curls from the previous fourth portrait in the gap.
+    gap = faces.crop((0, 600, 28, 720))
+    for top in range(0, 720, 120):
+        faces.paste(gap, (936, top))
+    faces.save(OUT / 'faces.png')
+
+
+def main():
     flood_key(Image.open(SRC / 'qiao_sheet.jpg')).save(OUT / 'qiao.png')
     flood_key(Image.open(SRC / 'xiao_sheet.jpg')).save(OUT / 'xiao.png')
 
@@ -127,7 +214,8 @@ def main():
     Image.open(SRC / 'portraits.jpg').convert('RGBA').save(OUT / 'faces.png')
     Image.open(SRC / 'farm_sky.jpg').convert('RGB').save(OUT / 'farm.png')
     flood_key(Image.open(SRC / 'farm_road.jpg'), 28).save(OUT / 'cart.png')
-    for name in ('chengxin', 'qiao', 'xiao', 'raiders', 'bunnies', 'faces', 'farm', 'cart'):
+    pack_maigei()
+    for name in ('maigei', 'qiao', 'xiao', 'raiders', 'bunnies', 'faces', 'farm', 'cart'):
         im = Image.open(OUT / f'{name}.png')
         print(name, im.size, im.mode)
 

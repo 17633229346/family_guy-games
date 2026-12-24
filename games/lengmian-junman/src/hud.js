@@ -23,6 +23,7 @@ function status(){
   star(56,47,66,13,yellow,ink,4)
   oval(56,47,50,50,'#ff9a33',ink,5);c.clip()
   if(cast==='junman')c.drawImage(art.hero,100,12,151,144,4,0,105,102)
+  else if(cast==='maigei')c.drawImage(art.faces,1002,152,208,208,4,-2,100,100)
   else c.drawImage(art.faces,48+pick*312,168,230,230,4,-2,100,100)
   end()
   if(field||p.haste)text(field?'力场  '+field.toFixed(1)+'s':'加速  '+hero.haste.toFixed(1)+'s',234,127,22,field?mint:yellow,6)
@@ -95,8 +96,11 @@ function controls(){
     skill('field',530,638,127,'','力场','#ff86b4')
     if(teeth)skill('back',400,638,127,'','回牙',mint)
   }else{
-    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff'],['back','F','回牙',mint],['field','K','力场','#ff89ad']]
-    opts.forEach(([key,binding,name,col],i)=>skill(key,144+i*124,657,123,binding,name,col))
+    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff']]
+    if(!sword())opts.push(['back','F','回牙',mint])
+    opts.push(['field','K','力场','#ff89ad'])
+    const gap=sword()?140:124,start=sword()?160:144
+    opts.forEach(([key,binding,name,col],i)=>skill(key,start+i*gap,657,123,binding,name,col))
   }
   if(boss)return
   if(!started){
@@ -123,10 +127,10 @@ function modal(){
   end()
   if(pause){
     const lines=[
-      touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击　F 回牙',
-      touch?'被击退时点回牙，瞬移回原地打出上勾拳':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场',
-      '冲拳起跳 → 接蓄踢，打出凌空飞踢',
-      '按住蓄踢加速 → 按冲拳，打出范围冲击波',
+      sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击　F 回牙'),
+      sword()?(touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'):(touch?'被击退时点回牙，瞬移回原地打出上勾拳':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场'),
+      sword()?'突刺向前刺出，重斩按住后可以蓄力':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
+      sword()?'闪避后的下一次剑击触发剑心，额外 +6 伤害':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
       '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
       boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
     ]
@@ -152,7 +156,8 @@ function drawSelect(){
   roster.forEach((row,i)=>{
     const x=150+i*270
     ribbon(x,170,230,360,i===pick?yellow:white)
-    c.drawImage(art.faces,20+i*315,40,290,360,x+10,190,210,250)
+    if(i===3)c.drawImage(art.faces,978,128,290,340,x+10,190,210,250)
+    else c.drawImage(art.faces,20+i*315,40,290,360,x+10,190,210,250)
     text(row[1],x+115,470,26,ink)
     hit(x,170,230,360,'pick'+i)
   })

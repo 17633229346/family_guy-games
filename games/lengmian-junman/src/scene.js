@@ -56,9 +56,9 @@ function stamp(img,sx,sy,sw,sh,x,y,scale,dir=1){
   end()
 }
 function drawHero(x,y,n,dir=1){
-  if(cast==='chengxin'){
+  if(cast==='maigei'){
     const pose=Math.max(0,Math.min(15,n|0))
-    stamp(art.chengxin,(pose%4)*256,Math.floor(pose/4)*256,256,256,x,y,.68,dir)
+    stamp(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,x,y,.68,dir)
   }else if(cast==='qiao'||cast==='xiao'){
     const map=[0,1,2,3,4,4,4,4,5,5,6,5,6,4,7,1]
     const pose=map[Math.max(0,Math.min(15,n|0))]
@@ -116,6 +116,26 @@ function city(){
     end()
   }
 }
+function drawCrate(x,y,w){
+  const floor=path[2][2],top=16,side=14
+  oval(x+w/2+4,floor+5,w*.5,9,'#1a102866')
+  poly([x+w-3,y+top-2,x+w+side,y+2,x+w+side,floor-10,x+w-3,floor],'#8d5428',ink,5)
+  poly([x+3,y+top,x+w-3,y+top-3,x+w-3,floor,x+3,floor+2],'#c98445',ink,5)
+  poly([x+3,y+top,x+20,y-4,x+w+side-2,y-8,x+w-3,y+top-3],'#e2b56a',ink,5)
+  for(let i=1;i<4;i++){
+    const yy=y+top+(floor-y-top)*i/4
+    line([x+10,yy,x+w-10,yy-2],'#8a4e24',3)
+    line([x+w-1,yy-3,x+w+side-4,yy-8],'#6d3c1c',3)
+  }
+  line([x+18,y+top+4,x+w-16,floor-8],'#7a431f',3)
+  line([x+w-18,y+top+2,x+16,floor-8],'#7a431f',3)
+  line([x+16,y+6,x+w+side-8,y],'#f0d19a',2)
+  for(const [bx,by] of [[x+6,y+top+4],[x+w-24,y+top],[x+6,floor-22],[x+w-24,floor-24]]){
+    poly([bx,by,bx+18,by-1,bx+17,by+16,bx-1,by+17],'#4e3b30',ink,3)
+    oval(bx+5,by+8,2.4,2.4,'#1c120c')
+    oval(bx+13,by+7,2.4,2.4,'#1c120c')
+  }
+}
 function landscape(){
   for(const [x,y,w,i] of floors){
     if(boss&&y!==(quest?path[3][2]:arenaY))continue
@@ -171,10 +191,7 @@ function landscape(){
     }
     if(ally&&stage!==2)stamp(art.bunnies,0,0,320,320,ally.x,ally.y,.48,1)
     if(stage===2){
-      for(const [x,y,w] of path[2][3]){
-        rect(x,y,w,path[2][2]-y,'#8a5428')
-        rect(x+8,y+8,w-16,18,'#c9844a')
-      }
+      for(const [x,y,w] of path[2][3])drawCrate(x,y,w)
     }
     if(feed){
       const mood=feed.phase==='evil'||feed.phase==='done'||ally.mood==='evil'?2:0

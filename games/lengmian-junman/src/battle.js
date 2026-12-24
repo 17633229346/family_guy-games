@@ -19,7 +19,14 @@ const swordGain=[14,16,26]
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
 let drops=[],carrots=0,gathered=0,feed=null,ally=null,bugs=[],jars=[]
 const held=new Set()
-function sword(){return cast==='chengxin'}
+function sword(){return cast==='maigei'}
+function edgeBonus(){
+  const p=hero
+  if(!p.edge)return 0
+  p.edge=0
+  label(p.x,p.y-168,'剑心',mint)
+  return 6
+}
 function enter(n){
   stage=n
   cleared=false
@@ -74,9 +81,7 @@ function attack(){
   if(sword()){
     const n=p.chain>0?p.combo:0
     p.combo=(n+1)%3;p.chain=.62
-    const bonus=p.edge?6:0
-    p.edge=0
-    action('hit',[8,9,10][n],n===2?.3:.18,n===2?40:24,n===2?158:132,swordGain[n]+bonus,n===2?240:0)
+    action('hit',[8,9,10][n],n===2?.3:.18,n===2?40:24,n===2?158:132,swordGain[n]+edgeBonus(),n===2?240:0)
     return
   }
   const n=p.chain>0?p.combo:0
@@ -89,11 +94,11 @@ function finishCharge(punch){
   if(sword()){
     if(punch){
       p.cd.punch=cooldown.punch
-      action('blast',12,.34,70,150+q*110,26+Math.round(q*34),360,true)
+      action('blast',12,.34,70,150+q*110,26+Math.round(q*34)+edgeBonus(),360,true)
       hero.act.charged=true
       label(p.x,p.y-150,'回旋重斩！',yellow)
     }else{
-      action('kick',12,.36,120+110*q,148,22+Math.round(q*48),280)
+      action('kick',12,.36,120+110*q,148,22+Math.round(q*48)+edgeBonus(),280)
       hero.act.charged=true
       label(p.x,p.y-150,'重斩！',yellow)
     }
@@ -151,7 +156,7 @@ function press(k){
     p.cd.punch=cooldown.punch
     if(sword()){
       p.vy=-180;p.ground=false;p.jumps=max(1,p.jumps)
-      action('punch',11,.4,260,156,28,120)
+      action('punch',11,.4,260,156,28+edgeBonus(),120)
       label(p.x,p.y-140,'突刺！',yellow)
     }else{
       p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)

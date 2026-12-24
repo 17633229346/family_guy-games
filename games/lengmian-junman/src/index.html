@@ -15,7 +15,7 @@ canvas{display:block;position:absolute;left:50%;top:50%;width:min(100vw,177.7778
 'use strict'
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const art={}
-const assets=Object.entries({sky:'./sky.webp',hero:'./hero.webp',foes:'./foes.webp',road:'./road.webp',boss:'./boss.webp',fringe:'./fringe.webp',fury:'./fury.webp',chengxin:'./chengxin.webp',qiao:'./qiao.webp',xiao:'./xiao.webp',raiders:'./raiders.webp',bunnies:'./bunnies.webp',faces:'./faces.webp',farm:'./farm.webp',cart:'./cart.webp'}).map(async ([k,src])=>{
+const assets=Object.entries({sky:'./sky.webp',hero:'./hero.webp',foes:'./foes.webp',road:'./road.webp',boss:'./boss.webp',fringe:'./fringe.webp',fury:'./fury.webp',maigei:'./maigei.webp',qiao:'./qiao.webp',xiao:'./xiao.webp',raiders:'./raiders.webp',bunnies:'./bunnies.webp',faces:'./faces.webp',farm:'./farm.webp',cart:'./cart.webp'}).map(async ([k,src])=>{
   const im=art[k]=new Image()
   im.src=src
   await im.decode()
