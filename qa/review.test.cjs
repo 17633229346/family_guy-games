@@ -3,11 +3,17 @@ const assert = require('node:assert/strict')
 const { small, decide } = require('../.github/review.cjs')
 const file = (filename,changes=2) => ({filename, changes, status:'modified', patch:'patch'})
 test('only narrow low-risk edits qualify',()=>{
-  assert(small([file('README.md'),file('src/hud.js',20),file('art/road.png')]))
-  for(const path of ['src/boss.js','src/battle.js','src/index.html','qa/check.mjs','art/hero.png','build.mjs','.github/review.cjs','.github/workflows/game.yml']){
-    assert(!small([file('README.md'),file(path)]),path)
+  const junman = 'games/lengmian-junman/'
+  const bite = 'games/bite-five/'
+  assert(small([file('README.md'),file(junman+'src/hud.js',20),file(junman+'art/road.png')]))
+  assert(small([file(bite+'poster.png'),file(bite+'icon.png')]))
+  for(const path of ['src/boss.js','src/battle.js','src/index.html','qa/check.mjs','art/hero.png','build.mjs']){
+    assert(!small([file('README.md'),file(junman+path)]),path)
   }
-  assert(!small([file('src/scene.js',21)]))
+  for(const path of [bite+'src/rules.js',bite+'src/hud.js','src/hud.js','games/other/icon.png','qa/games.py','.github/review.cjs','.github/workflows/game.yml']){
+    assert(!small([file(bite+'poster.png'),file(path)]),path)
+  }
+  assert(!small([file(junman+'src/scene.js',21)]))
   assert(!small([{...file('README.md'),status:'renamed'}]))
 })
 const sha = 'a'.repeat(40), owner = 42

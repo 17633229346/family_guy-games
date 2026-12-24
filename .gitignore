@@ -1,8 +1,8 @@
 node_modules/
 .DS_Store
-/dist/
-/junman.zip
-/倒悬街区-离线试玩.html
-/qa/*.png
-/qa/*.log
-/art/sound/*.dat
+/games/*/dist/
+/games/*/*.zip
+/games/*/qa/*.png
+/games/*/qa/*.log
+/games/*/art/sound/*.dat
+/games/lengmian-junman/倒悬街区-离线试玩.html

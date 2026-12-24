@@ -4,8 +4,14 @@ function small(files) {
   let lines = 0
   for (const f of files) {
     if (f.status !== 'modified') return false
-    if (/^(README\.md|docs\/[\w-]+\.md|poster\.jpg|icon\.png|art\/(sky|road)\.png|art\/sound\/game\.mp3)$/.test(f.filename)) continue
-    if (!/^src\/(hud|scene|sound)\.js$/.test(f.filename) || !f.patch) return false
+    if (/^(README\.md|docs\/[\w-]+\.md)$/.test(f.filename)) continue
+    const match = /^games\/(lengmian-junman|bite-five)\/(.+)$/.exec(f.filename)
+    if (!match) return false
+    const [, game, path] = match
+    if (/^(README\.md|icon\.png|poster\.(png|jpg))$/.test(path)) continue
+    if (game !== 'lengmian-junman') return false
+    if (/^art\/((sky|road)\.png|sound\/game\.mp3)$/.test(path)) continue
+    if (!/^src\/(hud|scene|sound)\.js$/.test(path) || !f.patch) return false
     lines += f.changes
   }
   return lines <= 20
