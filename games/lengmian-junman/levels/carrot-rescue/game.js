@@ -626,7 +626,7 @@ function startRabbit(again=false){
   field=shake=freeze=0
   mode='play'
   held.clear()
-  Object.assign(hero,{x:cam+200,y:path[3][2],dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,cd:{punch:0,kick:0,step:0}})
+  Object.assign(hero,{x:cam+200,y:path[3][2],dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,edge:0,cd:{punch:0,kick:0,step:0}})
   if(again){hero.hp=hero.maxHp;hero.energy=0}
   boss={x:cam+980,y:path[3][2],dir:-1,hp:480,max:480,phase:'intro',t:0,rage:false,flash:0,speed:1,rate:1,defense:.15,kind:'rabbit'}
   ally=null
@@ -700,7 +700,8 @@ function tickRabbit(dt){
     b.phase='recover';b.t=0
   }
   if(b.phase==='carrot'&&b.t>.4){
-    shots.push({x:b.x,y:b.y-90,vx:sign(p.x-b.x)*340,vy:-40,d:10,carrot:true})
+    const tx=p.x,ty=p.y-60,dx=tx-b.x,dy=ty-(b.y-90),len=Math.hypot(dx,dy)||1
+    shots.push({x:b.x,y:b.y-90,vx:dx/len*340,vy:dy/len*340,d:10,carrot:true})
     b.phase='recover';b.t=0
   }
   if(b.phase==='leap'){
@@ -1317,6 +1318,8 @@ function frame(){
 }
 function clearInput(){
   pointers.clear();down.clear();held.clear()
+  if(feed){feed.charge=false;feed.drag=null}
+  if(hero)hero.charge=0
 }
 function activate(k){
   if(!k)return

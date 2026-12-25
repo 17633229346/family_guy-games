@@ -471,6 +471,86 @@ try{
   assert(chapterStats.zone2.every(e=>e.hp===Math.round({5:58,6:46,7:50,8:148,9:228}[e.type]*1.2)))
   assert(chapterStats.zone2.filter(e=>e.type!==7).every(e=>e.power==={6:8,8:17,9:16}[e.type]+1))
 
+  await farm.evaluate(()=>{startCarrot();enter(2);frame()})
+  await p.keyboard.down('j')
+  await farm.evaluate(()=>{for(let i=0;i<36;i++)step(1/120)})
+  const feedCharge=await farm.evaluate(()=>({charge:!!feed.charge,power:feed.power,carrots,shots:feed.shots.length}))
+  assert.equal(feedCharge.charge,true)
+  await p.keyboard.press('Escape')
+  assert.equal(await farm.evaluate(()=>mode+' '+!!feed.charge),'pause false')
+  await p.keyboard.up('j')
+  await farm.evaluate(()=>{for(let i=0;i<48;i++)step(1/120)})
+  assert.deepEqual(await farm.evaluate(()=>({power:feed.power,carrots,shots:feed.shots.length,mode})),{power:feedCharge.power,carrots:feedCharge.carrots,shots:feedCharge.shots,mode:'pause'})
+  await p.keyboard.press('Enter')
+  await farm.evaluate(()=>{for(let i=0;i<48;i++)step(1/120)})
+  assert.deepEqual(await farm.evaluate(()=>({charge:!!feed.charge,power:feed.power,carrots,shots:feed.shots.length,mode})),{charge:false,power:feedCharge.power,carrots:feedCharge.carrots,shots:feedCharge.shots,mode:'play'})
+  await farm.evaluate(()=>{
+    feed.drag={x:hero.x,y:hero.y}
+    activate('pause')
+    if(feed.drag||feed.charge)throw Error('pause keeps feed aim')
+    activate('accept')
+  })
+
+  await farm.evaluate(()=>{startRabbit();hero.ground=true;hero.act=null;frame()})
+  await p.keyboard.down('i')
+  await farm.evaluate(()=>{for(let i=0;i<24;i++)step(1/120)})
+  assert.equal(await farm.evaluate(()=>hero.charge>0),true)
+  await farm.evaluate(()=>onblur())
+  assert.equal(await farm.evaluate(()=>mode+' '+hero.charge),'pause 0')
+  await p.keyboard.up('i')
+  await farm.evaluate(()=>{activate('accept');for(let i=0;i<36;i++)step(1/120)})
+  assert.deepEqual(await farm.evaluate(()=>({mode,charge:hero.charge,act:hero.act,cd:hero.cd.kick})),{mode:'play',charge:0,act:null,cd:0})
+  await farm.evaluate(()=>{
+    startRabbit();hero.ground=true;hero.act=null
+    press('kick');held.add('kick')
+    if(!(hero.charge>0))throw Error('kick charge missing')
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>true})
+    document.onvisibilitychange()
+    if(mode!=='pause'||hero.charge)throw Error('hidden keeps kick charge')
+    held.delete('kick')
+    activate('accept')
+    for(let i=0;i<24;i++)step(1/120)
+    if(hero.act||hero.cd.kick||hero.charge)throw Error('hidden release fired kick')
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>false})
+  })
+
+  const carrotHit=await farm.evaluate(()=>{
+    function advance(time){for(let j=0;j<Math.round(time*120);j++)step(1/120)}
+    function toss(){
+      startRabbit();boss.phase='carrot';boss.t=.41;boss.x=hero.x+300;boss.y=hero.y
+      hero.inv=0;hero.stun=0;hero.hp=hero.maxHp;hero.ground=true
+      step(1/120)
+      if(shots.length!==1)throw Error('carrot toss')
+    }
+    toss()
+    const hp=hero.hp
+    for(let i=0;i<180&&shots.length;i++)step(1/120)
+    const stood=hero.hp<hp
+    toss()
+    for(let i=0;i<48;i++)step(1/120)
+    press('jump')
+    const dodgedHp=hero.hp
+    for(let i=0;i<180&&shots.length;i++)step(1/120)
+    return {stood,dodged:hero.hp===dodgedHp}
+  })
+  assert.equal(carrotHit.stood,true)
+  assert.equal(carrotHit.dodged,true)
+
+  await farm.evaluate(()=>{
+    startCarrot();startRabbit()
+    if(hero.edge)throw Error('boss entry kept sword heart')
+    press('step')
+    if(hero.edge!==1)throw Error('dodge did not ready sword heart')
+    hero.inv=0;hero.hp=1;damage(30,1);frame()
+  })
+  assert.equal(await farm.evaluate(()=>mode),'lost')
+  await p.keyboard.press('Enter')
+  assert.deepEqual(await farm.evaluate(()=>{
+    hero.act=null;hero.chain=0;hero.combo=0
+    attack()
+    return {edge:hero.edge,damage:hero.act&&hero.act.damage,mode}
+  }),{edge:0,damage:14,mode:'play'})
+
   await farm.evaluate(()=>{
     startCarrot();enter(2);frame()
   })
@@ -591,11 +671,21 @@ try{
     hero.hp=50;boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
     hero.x=boss.x-70
     action('hit',8,.2,0,180,40);strike(hero.act)
-    return {kills,hp:hero.hp,maxHp:hero.maxHp,level:hero.level}
+    for(let j=0;j<Math.round(1.1*120);j++)step(1/120)
+    if(mode!=='won')throw Error('rabbit clear '+mode)
+    return {kills,hp:hero.hp,maxHp:hero.maxHp,level:hero.level,mode}
   })
-  assert.deepEqual(growth,{kills:7,hp:59,maxHp:125,level:6})
-  await farm.evaluate(()=>{mode='won';send('win',kills,hero.hp)})
+  assert.deepEqual(growth,{kills:7,hp:59,maxHp:125,level:6,mode:'won'})
   await p.getByText(/通关成功/).waitFor()
+  await p.getByText(/生命 59\/125/).waitFor()
+  await p.getByText(/经验 200/).waitFor()
+  const settled=await p.evaluate(()=>JSON.parse(localStorage.getItem('junman.v1:'+location.pathname)))
+  assert.equal(settled.xp,200)
+  assert.equal(settled.hp,59)
+  assert.equal(settled.pending,true)
+  await p.reload()
+  await p.getByText(/通关成功/).waitFor()
+  await p.getByText(/经验 200/).waitFor()
   await p.getByText(/生命 59\/125/).waitFor()
 
   await p.goto(adventure)
@@ -636,13 +726,21 @@ try{
     action('hit',8,.2,0,180,40);strike(hero.act)
     hero.hp=50;boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
     action('hit',8,.2,0,180,40);strike(hero.act)
-    mode='won'
-    send('win',kills,hero.hp)
-    return {xp:run.xp,kills,hp:hero.hp}
+    for(let j=0;j<Math.round(1.1*120);j++)step(1/120)
+    if(mode!=='won')throw Error('carried clear '+mode)
+    return {xp:run.xp,kills,hp:hero.hp,mode}
   })
   assert.equal(carried.xp,130)
   assert.equal(carried.kills,7)
+  assert.equal(carried.mode,'won')
   await p.getByText(/通关成功/).waitFor()
   await p.getByText(new RegExp('生命 '+carried.hp+'/')).waitFor()
+  await p.getByText(/经验 200/).waitFor()
+  const carriedSave=await p.evaluate(()=>JSON.parse(localStorage.getItem('junman.v1:'+location.pathname)))
+  assert.equal(carriedSave.xp,200)
+  assert.equal(carriedSave.pending,true)
+  await p.reload()
+  await p.getByText(/通关成功/).waitFor()
+  await p.getByText(/经验 200/).waitFor()
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}
