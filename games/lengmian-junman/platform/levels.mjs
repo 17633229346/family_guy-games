@@ -57,10 +57,10 @@ export function catalog(){
     .map(d=>pack(d.name)).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id,'en'))
 }
 
-export function launcher(levels,offline,preview=false){
+export function launcher(levels,offline,preview=false,single=false){
   const list=levels.map(({id,title,file,maxKills})=>({id,title,file,maxKills}))
   const runtime=read('core/session.js')+'\n'+read('core/combat.js')
-  const host=read('platform/host.js').replace('/* config */',()=>json({list,preview,runtime}))
+  const host=read('platform/host.js').replace('/* config */',()=>json({list,preview,single,runtime}))
   const source=[adventure,host,...(offline?levels:[]).map(l=>l.bundle)].join(';\n')
   return read('platform/index.html').replace('/* source */',()=>source)
 }

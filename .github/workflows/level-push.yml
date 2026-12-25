@@ -1,0 +1,12 @@
+name: Level push
+on:
+  push:
+    branches: ['codex/level-*']
+
+# The publisher runs from the default branch, even for a level branch push.
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "See Level previews for the Pages deployment."
