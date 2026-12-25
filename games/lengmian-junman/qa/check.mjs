@@ -383,13 +383,17 @@ try{
   assert.equal(await farm.evaluate(()=>mode+' '+stage+' '+!boss+' '+hero.hp),'play 0 true '+await farm.evaluate(()=>hero.maxHp))
 
   const canvasPoint=async(page,x,y)=>{
-    const box=await page.locator('iframe').boundingBox()
+    const frame=page.frames()[1]
+    const box=await frame.evaluate(()=>{
+      const rect=canvas.getBoundingClientRect()
+      return {x:rect.x,y:rect.y,w:rect.width,h:rect.height}
+    })
     const view=page.viewportSize()
     if(view.height>view.width){
       const u=1-y/720,v=x/1280
-      return {x:box.x+u*box.width,y:box.y+v*box.height}
+      return {x:box.x+u*box.w,y:box.y+v*box.h}
     }
-    return {x:box.x+x/1280*box.width,y:box.y+y/720*box.height}
+    return {x:box.x+x/1280*box.w,y:box.y+y/720*box.h}
   }
   const feedShot=async(page,finish)=>{
     const frame=page.frames()[1]
@@ -443,5 +447,197 @@ try{
     activate('kick')
     return punched&&hero.act&&hero.act.type==='air'
   }),true)
+  await p.goto(carrotPage)
+  await p.getByText('麦给',{exact:true}).click()
+  await p.waitForSelector('iframe')
+  farm=p.frames()[1]
+  await farm.evaluate(()=>Promise.all(assets))
+  const chapterStats=await farm.evaluate(()=>{
+    const snap=()=>enemies.map(e=>({type:e.type,hp:e.hp,power:e.power}))
+    startCarrot()
+    const zone1=snap()
+    enter(1)
+    const zone2=snap()
+    startCarrot()
+    const retry=snap()
+    return {zone1,zone2,retry}
+  })
+  const basket=chapterStats.zone1.find(e=>e.type===5)
+  const flag=chapterStats.zone2.find(e=>e.type===7)
+  assert.equal(basket.hp,70)
+  assert.equal(basket.power,10)
+  assert.equal(flag.power,0)
+  assert.deepEqual(chapterStats.retry,chapterStats.zone1)
+  assert(chapterStats.zone2.every(e=>e.hp===Math.round({5:58,6:46,7:50,8:148,9:228}[e.type]*1.2)))
+  assert(chapterStats.zone2.filter(e=>e.type!==7).every(e=>e.power==={6:8,8:17,9:16}[e.type]+1))
+
+  await farm.evaluate(()=>{
+    startCarrot();enter(2);frame()
+  })
+  const attackPoint=await farm.evaluate(()=>{
+    const button=buttons.find(b=>b.key==='attack')
+    return {x:button.x+button.w/2,y:button.y+button.h/2}
+  })
+  const attackScreen=await canvasPoint(p,attackPoint.x,attackPoint.y)
+  const beforeAttack=await farm.evaluate(()=>({carrots,shots:feed.shots.length}))
+  await p.mouse.move(attackScreen.x,attackScreen.y)
+  await p.mouse.down()
+  assert.equal(await farm.evaluate(()=>!!feed.charge),true)
+  const attackId=await farm.evaluate(()=>[...pointers.keys()][0])
+  await farm.evaluate(id=>{
+    canvas.dispatchEvent(new PointerEvent('pointercancel',{pointerId:id,bubbles:true}))
+  },attackId)
+  await p.mouse.up()
+  const afterAttack=await farm.evaluate(()=>({carrots,shots:feed.shots.length,charge:!!feed.charge,held:held.has('attack')}))
+  assert.equal(afterAttack.carrots,beforeAttack.carrots)
+  assert.equal(afterAttack.shots,beforeAttack.shots)
+  assert.equal(afterAttack.charge,false)
+  assert.equal(afterAttack.held,false)
+
+  await farm.evaluate(()=>{
+    startRabbit()
+    for(let n=0;n<8;n++){
+      shots=[{x:boss.x,y:boss.y-90,vx:340,vy:-40,d:10,carrot:true},{x:boss.x,y:boss.y-90,vx:-340,vy:-40,d:10,carrot:true}]
+      for(let i=0;i<240;i++)tickRabbit(1/60)
+      if(shots.length)throw Error('rabbit shots linger '+shots.length)
+    }
+  })
+
+  await farm.evaluate(()=>{unlockSound();syncSound()})
+  await farm.waitForFunction(()=>soundCtx&&soundCtx.state==='running',null,{polling:50})
+  await farm.evaluate(()=>soundBank)
+  await farm.waitForFunction(()=>ambient&&ambient.loop,null,{polling:50})
+  await farm.evaluate(()=>activate('pause'))
+  await farm.waitForFunction(()=>soundCtx.state==='suspended',null,{polling:50})
+  await farm.evaluate(()=>{activate('accept');unlockSound();syncSound()})
+  await farm.waitForFunction(()=>soundCtx.state==='running'&&ambient&&ambient.loop,null,{polling:50})
+  await farm.evaluate(()=>activate('mute'))
+  assert.equal(await farm.evaluate(()=>muted),true)
+  await farm.waitForFunction(()=>soundCtx.state==='suspended',null,{polling:50})
+  await farm.evaluate(()=>{activate('mute');unlockSound();syncSound()})
+  assert.equal(await farm.evaluate(()=>muted),false)
+  await farm.waitForFunction(()=>soundCtx.state==='running'&&ambient&&ambient.loop,null,{polling:50})
+
+  await phone.setViewportSize({width:390,height:844})
+  await phone.goto(carrotPage)
+  await phone.getByText('麦给',{exact:true}).click()
+  await phone.waitForSelector('iframe')
+  let mobileFarm=phone.frames()[1]
+  await mobileFarm.evaluate(()=>Promise.all(assets))
+  const jumpAndFeed=async()=>{
+    await mobileFarm.evaluate(()=>{startCarrot();frame()})
+    const before=await mobileFarm.evaluate(()=>hero.y)
+    await mobileFarm.evaluate(()=>frame())
+    const jump=await canvasPoint(phone,1197,638)
+    await phone.touchscreen.tap(jump.x,jump.y)
+    await phone.waitForTimeout(180)
+    assert(await mobileFarm.evaluate(()=>hero.y)<before-10)
+    await mobileFarm.evaluate(()=>{enter(2);frame()})
+    const feedBefore=await mobileFarm.evaluate(()=>({carrots,shots:feed.shots.length}))
+    const start=await canvasPoint(phone,640,360)
+    const end=await canvasPoint(phone,760,250)
+    await phone.mouse.move(start.x,start.y)
+    await phone.mouse.down()
+    await phone.mouse.move(end.x,end.y)
+    await phone.mouse.up()
+    const feedAfter=await mobileFarm.evaluate(()=>({carrots,shots:feed.shots.length}))
+    assert.equal(feedAfter.carrots,feedBefore.carrots-1)
+    assert.equal(feedAfter.shots,feedBefore.shots+1)
+  }
+  const canvasBox=async()=>mobileFarm.evaluate(()=>{
+    const box=canvas.getBoundingClientRect()
+    return {w:box.width,h:box.height}
+  })
+  let oriented=await canvasBox()
+  assert(oriented.h>oriented.w)
+  await jumpAndFeed()
+  await phone.setViewportSize({width:844,height:390})
+  await phone.waitForTimeout(100)
+  oriented=await canvasBox()
+  assert(oriented.w>oriented.h)
+  await jumpAndFeed()
+  await phone.setViewportSize({width:390,height:844})
+  await phone.waitForTimeout(100)
+  oriented=await canvasBox()
+  assert(oriented.h>oriented.w)
+  await jumpAndFeed()
+
+  const adventure=pathToFileURL(offlineFile).href
+  await p.goto(adventure)
+  await p.evaluate(()=>{
+    const run=Adventure.begin('qiao-bu-re','carrot-rescue')
+    run.xp=130;run.hp=50;run.completed=['upside-down-street']
+    localStorage.setItem('junman.v1:'+location.pathname,JSON.stringify(run))
+  })
+  await p.reload()
+  await p.getByText('继续 · 胡萝卜营救').click()
+  await p.waitForSelector('iframe')
+  farm=p.frames()[1]
+  await farm.evaluate(()=>Promise.all(assets))
+  const growth=await farm.evaluate(()=>{
+    startCarrot()
+    const wipe=()=>{
+      for(const e of enemies){
+        e.hp=1;hero.x=e.x-46;hero.y=e.floor;hero.dir=1;hero.inv=0;hero.act=null
+        action('hit',8,.2,0,180,24);strike(hero.act)
+      }
+    }
+    wipe();enter(1);wipe()
+    if(kills!==6)throw Error('farm kills '+kills)
+    startRabbit();boss.phase='stalk';boss.defense=0;boss.hp=1
+    hero.x=boss.x-70;hero.dir=1;hero.inv=0
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    if(!boss.rage||kills!==6)throw Error('first bar')
+    hero.hp=50;boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
+    hero.x=boss.x-70
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    return {kills,hp:hero.hp,maxHp:hero.maxHp,level:hero.level}
+  })
+  assert.deepEqual(growth,{kills:7,hp:59,maxHp:125,level:6})
+  await farm.evaluate(()=>{mode='won';send('win',kills,hero.hp)})
+  await p.getByText(/通关成功/).waitFor()
+  await p.getByText(/生命 59\/125/).waitFor()
+
+  await p.goto(adventure)
+  await p.evaluate(()=>localStorage.removeItem('junman.v1:'+location.pathname))
+  await p.reload()
+  await p.getByText('翘不惹',{exact:true}).click()
+  await p.waitForSelector('iframe')
+  farm=p.frames()[1]
+  await farm.evaluate(()=>Promise.all(assets))
+  await farm.evaluate(()=>{
+    for(let i=0;i<13;i++)defeated()
+    hero.hp=80
+    send('win',13,hero.hp)
+  })
+  await p.getByText(/通关成功/).waitFor()
+  await p.getByText(/强攻/).click()
+  await p.waitForSelector('iframe')
+  farm=p.frames()[1]
+  await farm.waitForFunction(()=>typeof startCarrot==='function')
+  await farm.evaluate(()=>Promise.all(assets))
+  assert.equal(await farm.evaluate(()=>run.xp),130)
+  const carried=await farm.evaluate(()=>{
+    startCarrot()
+    const wipe=()=>{
+      for(const e of enemies){
+        e.hp=1;hero.x=e.x-46;hero.y=e.floor;hero.dir=1;hero.inv=0;hero.act=null
+        action('hit',8,.2,0,180,24);strike(hero.act)
+      }
+    }
+    wipe();enter(1);wipe()
+    startRabbit();boss.phase='stalk';boss.defense=0;boss.hp=1
+    hero.x=boss.x-70;hero.dir=1
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    hero.hp=50;boss.hp=1;boss.rage=true;boss.defense=0;boss.phase='stalk'
+    action('hit',8,.2,0,180,40);strike(hero.act)
+    mode='won'
+    send('win',kills,hero.hp)
+    return {xp:run.xp,kills,hp:hero.hp}
+  })
+  assert.equal(carried.xp,130)
+  assert.equal(carried.kills,7)
+  await p.getByText(/通关成功/).waitFor()
+  await p.getByText(new RegExp('生命 '+carried.hp+'/')).waitFor()
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}
