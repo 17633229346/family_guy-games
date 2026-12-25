@@ -1,5 +1,7 @@
 name: Level previews
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows: ['Level push']
     types: [completed]
@@ -17,7 +19,7 @@ jobs:
   build:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'codex/level-')) ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -47,6 +49,13 @@ jobs:
           unset GH_TOKEN
           [[ "$base" == https://* ]]
           python3 -I .github/level_preview.py
+          # Keep the first level playable even without a development branch.
+          first=site/preview/upside-down-street
+          if [[ ! -f "$first/index.html" ]]; then
+            (cd games/lengmian-junman && node platform/levels.mjs preview upside-down-street)
+            mkdir -p "$first"
+            cp games/lengmian-junman/output/preview/upside-down-street.html "$first/index.html"
+          fi
           levels=()
           for page in site/preview/*/index.html; do
             [[ -f "$page" ]] || continue
