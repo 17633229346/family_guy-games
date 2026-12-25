@@ -1,0 +1,95 @@
+name: Level previews
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['Level push']
+    types: [completed]
+  delete:
+  workflow_dispatch:
+
+permissions: {}
+# Each run reads all live branches after acquiring the slot, so coalescing
+# pending pushes cannot lose another author's update or a deletion.
+concurrency:
+  group: level-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'codex/level-')) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        startsWith(github.event.workflow_run.head_branch, 'codex/level-')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      levels: ${{ steps.site.outputs.levels }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y webp qrencode
+      - id: site
+        run: |
+          base=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          unset GH_TOKEN
+          [[ "$base" == https://* ]]
+          python3 -I .github/level_preview.py
+          # Keep the first level playable even without a development branch.
+          first=site/preview/upside-down-street
+          if [[ ! -f "$first/index.html" ]]; then
+            (cd games/lengmian-junman && node platform/levels.mjs preview upside-down-street)
+            mkdir -p "$first"
+            cp games/lengmian-junman/output/preview/upside-down-street.html "$first/index.html"
+          fi
+          levels=()
+          for page in site/preview/*/index.html; do
+            [[ -f "$page" ]] || continue
+            dir=$(dirname "$page")
+            id=$(basename "$dir")
+            qrencode -s 6 -o "$dir/qr.png" "${base%/}/preview/$id/"
+            levels+=("$id")
+          done
+          echo "levels=${levels[*]}" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: 手机试玩
+        env:
+          BASE: ${{ steps.publish.outputs.page_url }}
+          LEVELS: ${{ needs.build.outputs.levels }}
+        run: |
+          for id in $LEVELS; do
+            url="${BASE%/}/preview/$id/"
+            printf '### [%s](%s)\n\n![扫码试玩](%sqr.png)\n\n' "$id" "$url" "$url"
+          done >> "$GITHUB_STEP_SUMMARY"
