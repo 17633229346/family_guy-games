@@ -16,7 +16,7 @@ for(const {file,bundle} of levels){
 }
 writeFileSync(webDir+'/index.html',launcher(levels,false))
 for(const f of readdirSync(webDir)){
-  if((/^level-[a-z0-9-]+\.[a-f0-9]{10}\.js$/.test(f)||/^(sky|hero|road|foes|boss|fringe|fury)\.[a-f0-9]{10}\.webp$/.test(f))&&!files.includes(f))unlinkSync(webDir+'/'+f)
+  if((/^level-[a-z0-9-]+\.[a-f0-9]{10}\.js$/.test(f)||/^(sky|hero|road|foes|boss|fringe|fury|maigei)\.[a-f0-9]{10}\.webp$/.test(f))&&!files.includes(f))unlinkSync(webDir+'/'+f)
 }
 execFileSync('zip',['-X','-q','-FS',resolve(archive),'index.html',...files],{cwd:webDir})
 writeFileSync(offlineFile,launcher([wrap(meta,offline),...levels.slice(1)],true))

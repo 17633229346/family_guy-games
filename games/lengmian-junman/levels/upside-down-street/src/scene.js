@@ -48,7 +48,10 @@ function boy(x,y,n,dir=1){
   const [u,v,w,h]=frames[n],s=.546
   move(x,y,0,dir*s,s)
   if(run.hero==='lengmian-junman')c.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
-  else{
+  else if(run.hero==='maigei'){
+    const pose=Math.max(0,Math.min(15,n|0))
+    c.drawImage(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,-88,-170,176,176)
+  }else{
     // Shared pose timing, distinct silhouettes for the two prototype fighters.
     const flower=run.hero==='qiao-bu-re',coat=flower?'#30283b':'#576fdc'
     const stride=n>=4&&n<=7?sin(n*PI/2)*46:n===3?32:12

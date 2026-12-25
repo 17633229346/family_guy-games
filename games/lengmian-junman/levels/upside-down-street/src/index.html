@@ -16,7 +16,7 @@ canvas{display:block;position:absolute;left:50%;top:50%;width:min(100vw,177.7778
 /* runtime */
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const art={}
-const assets=Object.entries({portrait:fighter.image,sky:'./sky.webp',hero:'./hero.webp',foes:'./foes.webp',road:'./road.webp',boss:'./boss.webp',fringe:'./fringe.webp',fury:'./fury.webp'}).map(async ([k,src])=>{
+const assets=Object.entries({portrait:fighter.image,sky:'./sky.webp',hero:'./hero.webp',foes:'./foes.webp',road:'./road.webp',boss:'./boss.webp',fringe:'./fringe.webp',fury:'./fury.webp',maigei:'./maigei.webp'}).map(async ([k,src])=>{
   const im=art[k]=new Image()
   im.src=src
   await im.decode()

@@ -17,7 +17,7 @@ export function buildEntry(){
   let html=read('src/index.html').replace('/* game */',()=>code)
     .replace('/* sound */',readFileSync(path('art/sound/game.mp3')).toString('base64'))
   const images=new Map()
-  for(const key of ['sky','hero','foes','road','boss','fringe','fury']){
+  for(const key of ['sky','hero','foes','road','boss','fringe','fury','maigei']){
     const data=execFileSync('cwebp',['-quiet','-q','91',path('art/'+key+'.png'),'-o','-'],{maxBuffer:8e6})
     const name=key+'.'+createHash('sha256').update(data).digest('hex').slice(0,10)+'.webp'
     images.set(name,data)

@@ -9,6 +9,12 @@ function action(type,pose,time,travel,range,damage,lift=0,area=false){
 function attack(){
   const p=hero
   if(walk())p.dir=walk()
+  if(sword()){
+    const n=p.chain>0?p.combo:0
+    p.combo=(n+1)%3;p.chain=.62
+    action('hit',[8,9,10][n],n===2?.3:.18,n===2?40:24,n===2?158:132,swordGain[n]+edgeBonus(),n===2?240:0)
+    return
+  }
   const n=p.chain>0?p.combo:0
   p.combo=(n+1)%5;p.chain=.62
   action('hit',[8,9,10,9,10][n],n===4?.32:.19,n===4?46:22,n===4?155:122,gain[n],n===4?280:0)
@@ -16,6 +22,19 @@ function attack(){
 function finishCharge(punch){
   const p=hero,q=p.charge
   p.charge=0;p.cd.kick=cooldown.kick
+  if(sword()){
+    if(punch){
+      p.cd.punch=cooldown.punch
+      action('blast',12,.34,70,150+q*110,26+Math.round(q*34)+edgeBonus(),360,true)
+      hero.act.charged=true
+      label(p.x,p.y-150,'回旋重斩！',yellow)
+    }else{
+      action('kick',12,.36,120+110*q,148,22+Math.round(q*48)+edgeBonus(),280)
+      hero.act.charged=true
+      label(p.x,p.y-150,'重斩！',yellow)
+    }
+    return
+  }
   if(punch){
     p.cd.punch=cooldown.punch
     action('blast',13,.34,62,140+q*120,24+Math.round(q*36),400,true)
@@ -61,14 +80,22 @@ function press(k){
   }
   if(k==='attack')attack()
   if(k==='punch'&&!p.cd.punch){
-    p.cd.punch=cooldown.punch;p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
-    action('punch',13,.47,224,144,29,435)
+    p.cd.punch=cooldown.punch
+    if(sword()){
+      p.vy=-180;p.ground=false;p.jumps=max(1,p.jumps)
+      action('thrust',11,.4,260,156,28+edgeBonus(),120)
+      label(p.x,p.y-140,'突刺！',yellow)
+    }else{
+      p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
+      action('punch',13,.47,224,144,29,435)
+    }
   }
   if(k==='kick'&&!p.cd.kick&&p.ground)p.charge=.001
   if(k==='step'&&p.steps>0){
     if(walk())p.dir=walk()
     p.steps--;p.cd.step=cooldown.step;p.inv=.25
     action('step',13,.21,252,112,22,0,true)
+    if(sword())p.edge=1
   }
 }
 function damage(d,dir,fall=false){

@@ -11,6 +11,15 @@ const roads=[
 const floors=roads.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
 let cooldown,checkpoint=0
 const gain=[8,8,10,12,25]
+const swordGain=[14,16,26]
+function sword(){return run.hero==='maigei'}
+function edgeBonus(){
+  const p=hero
+  if(!p.edge)return 0
+  p.edge=0
+  label(p.x,p.y-168,'剑心',mint)
+  return 6
+}
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
 const held=new Set()
 function enter(n){
@@ -32,7 +41,7 @@ function reset(duel=false){
   if(!duel)checkpoint=0
   kills=checkpoint
   hero={...Combat.player(),x:210,y:554,dir:1,vy:0,ground:true,jumps:0,move:false,
-    act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,haste:0,cd:{punch:0,kick:0,step:0}}
+    act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,haste:0,edge:0,cd:{punch:0,kick:0,step:0}}
   if(duel){
     Object.assign(hero,Adventure.stats(run,kills))
     hero.hp=hero.maxHp

@@ -76,14 +76,17 @@ function controls(){
     }
     skill('jump',1197,638,127,'','跳跃',mint)
     skill('attack',1059,638,147,'','普攻',yellow)
-    skill('step',920,638,127,'','顺身','#79e9ff')
-    skill('kick',790,638,127,'','蓄踢','#ffc06a')
-    skill('punch',660,638,127,'','冲拳','#ffe191')
+    skill('step',920,638,127,'',sword()?'闪避':'顺身','#79e9ff')
+    skill('kick',790,638,127,'',sword()?'重斩':'蓄踢','#ffc06a')
+    skill('punch',660,638,127,'',sword()?'突刺':'冲拳','#ffe191')
     skill('field',530,638,127,'','力场','#ff86b4')
     if(teeth||run.hero!=='lengmian-junman')skill('back',400,638,127,'','回牙',mint)
   }else{
-    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U','冲拳','#ffdd90'],['kick','I','蓄踢','#ffbf69'],['step','O','顺身','#85edff'],['back','F','回牙',mint],['field','K','力场','#ff89ad']]
-    opts.forEach(([key,binding,name,col],i)=>skill(key,144+i*124,657,123,binding,name,col))
+    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff']]
+    if(!sword())opts.push(['back','F','回牙',mint])
+    opts.push(['field','K','力场','#ff89ad'])
+    const gap=sword()?140:124,start=sword()?160:144
+    opts.forEach(([key,binding,name,col],i)=>skill(key,start+i*gap,657,123,binding,name,col))
   }
   if(boss)return
   if(!started){
@@ -115,7 +118,12 @@ function modal(){
       '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
       boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
     ]
-    if(run.hero!=='lengmian-junman'){
+    if(sword()){
+      lines[0]=touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'
+      lines[1]=touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'
+      lines[2]='突刺向前刺出，重斩按住后可以蓄力'
+      lines[3]='闪避后的下一次剑击触发剑心，额外 +6 伤害'
+    }else if(run.hero!=='lengmian-junman'){
       lines[0]=lines[0].split('　F')[0]
       lines[1]=touch?fighter.desc:'U 冲拳　I 蓄踢　O 顺身　K 力场'
       lines[2]=fighter.trait+' · '+fighter.desc

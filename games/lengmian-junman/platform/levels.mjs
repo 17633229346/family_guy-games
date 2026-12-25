@@ -9,7 +9,7 @@ import {Script} from 'node:vm'
 const read=path=>readFileSync(path,'utf8')
 const json=value=>JSON.stringify(value).replaceAll('<','\\u003c')
 const roster={}
-for(const id of ['lengmian-junman','qiao-bu-re','xiao-cheng-xu']){
+for(const id of ['lengmian-junman','qiao-bu-re','xiao-cheng-xu','maigei']){
   const dir='characters/'+id
   roster[id]={...JSON.parse(read(dir+'/character.json')),image:'data:image/webp;base64,'+readFileSync(dir+'/portrait.webp').toString('base64')}
 }

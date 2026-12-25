@@ -7,8 +7,9 @@
 | [冷面俊男](lengmian-junman/README.md) | `lengmian-junman` | 回牙 | [原图](lengmian-junman/reference.png) |
 | [翘不惹](qiao-bu-re/README.md) | `qiao-bu-re` | 花愈 | [原图](qiao-bu-re/reference.png) |
 | [萧承煦](xiao-cheng-xu/README.md) | `xiao-cheng-xu` | 蓄压 | [原图](xiao-cheng-xu/reference.png) |
+| [麦给](maigei/README.md) | `maigei` | 剑心 | [原图](maigei/reference.png) |
 
-三张原图均为 1536 × 1024。共同画风为暖米色纸纹、粗黑手绘轮廓、复古印刷颗粒和夸张的漫画表情。三人都戴眼镜，注意区分镜框、发型和服装。各档案的左右均按看图者视角描述。
+前三张原图均为 1536 × 1024。共同画风为暖米色纸纹、粗黑手绘轮廓、复古印刷颗粒和夸张的漫画表情。四个人都戴眼镜，注意区分镜框、发型和服装。各档案的左右均按看图者视角描述。
 
 ## 新增与复用
 
