@@ -640,8 +640,8 @@ function hitBugs(a){
   for(const bug of bugs){
     const d=(bug.x-p.x)*p.dir
     if(a.hit.has(bug)||d>a.range+20||d<-(a.area?a.range:28)||abs(bug.y-p.y)>90)continue
-    a.hit.add(bug)
-    bug.hp-=a.damage
+    if(!connect(a,bug))continue
+    bug.hp-=Math.round(a.damage*p.attack)
     bug.flash=.1
     if(bug.hp<=0)burst(bug.x,bug.y-16,'#c47a32',28)
   }
@@ -1276,6 +1276,16 @@ function controls(){
     text('消灭剩余小怪',1050,160,23,white,6)
   }
 }
+function pauseGuide(){
+  return [
+    sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击　F 回牙'),
+    sword()?(touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'):(touch?'被击退时点回牙，瞬移回原地打出上勾拳':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场'),
+    sword()?'突刺向前刺出，重斩按住后可以蓄力':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
+    sword()?'闪避后的下一次剑击触发剑心，额外 +6 伤害':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
+    '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
+    boss&&quest?'跳砸时离开落点，跳过胡萝卜，及时清理蟑螂。':boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
+  ]
+}
 function modal(){
   const pause=mode==='pause',won=mode==='won'
   rect(0,0,1280,720,'#150c2dae')
@@ -1285,24 +1295,18 @@ function modal(){
   text(pause?'战斗暂停':won?(quest?'营救结束！':'街区突破！'):feed&&feed.phase==='fail'?'兔子还没吃饱':'这次没笑到最后',0,4,40,ink)
   end()
   if(pause){
-    const lines=[
-      sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击　F 回牙'),
-      sword()?(touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'):(touch?'被击退时点回牙，瞬移回原地打出上勾拳':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场'),
-      sword()?'突刺向前刺出，重斩按住后可以蓄力':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
-      sword()?'闪避后的下一次剑击触发剑心，额外 +6 伤害':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
-      '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
-      boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
-    ]
-    lines.forEach((s,i)=>text(s,640,223+i*43,23,ink,0,621))
+    pauseGuide().forEach((s,i)=>text(s,640,223+i*43,23,ink,0,621))
   }else{
     drawHero(640,373,won?15:2)
     text((quest?'胡萝卜营救':'倒悬街区')+'　 /　击败 '+kills+' 个敌人　 /　用时 '+Math.floor(elapsed)+' 秒',640,422,24,ink)
   }
   function choice(x,key,title,color){
-    ribbon(x-120,493,240,65,color)
-    text(title,x,526,26,ink)
-    hit(x-120,491,240,70,key)
+    const y=key==='levels'?640:526
+    ribbon(x-120,y-33,240,65,color)
+    text(title,x,y,26,ink)
+    hit(x-120,y-35,240,70,key)
   }
+  if(!practice)choice(640,'levels',preview?'返回调试 [L]':'返回菜单 [L]',yellow)
   const retry=boss&&!won
   if(pause||retry)choice(496,'reset','从头开始','#ddd5f0')
   const next=won&&!quest
@@ -1411,7 +1415,7 @@ function endPointer(e){
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
 onkeydown=e=>{
-  const k=keys[e.code]
+  const k=e.code==='KeyL'&&mode!=='play'&&!practice?'levels':keys[e.code]
   if(!k||e.metaKey||e.ctrlKey||e.altKey)return
   e.preventDefault()
   if(e.repeat)return
@@ -1434,7 +1438,7 @@ function loop(now){
   requestAnimationFrame(loop)
 }
 startCarrot()
-for(const name of ['hero','enemies','boss','feed','mode','kills','carrots','quest','stage','path','ally','drops','bugs','field','held','pointers','assets','run','fighter','sword','swordGain','fx','canvas','started','shots','soundCtx','ambient','muted','buttons','startCarrot','startRabbit','enter','tickFeed','retryFeed','throwCarrot','enemyTick','damage','strike','action','attack','press','step','frame','activate','release','unlockSound','tickRabbit','soundBank','syncSound']){
+for(const name of ['hero','enemies','boss','feed','mode','kills','carrots','quest','stage','path','ally','drops','bugs','field','held','pointers','assets','run','fighter','sword','swordGain','fx','canvas','started','shots','soundCtx','ambient','muted','buttons','startCarrot','startRabbit','enter','tickFeed','retryFeed','throwCarrot','enemyTick','damage','strike','action','attack','press','step','frame','activate','release','unlockSound','tickRabbit','soundBank','syncSound','connect','pauseGuide','touch']){
   Object.defineProperty(window,name,{configurable:true,get:()=>eval(name),set:value=>{eval(name+'=value')}})
 }
 Promise.all(assets).then(()=>{

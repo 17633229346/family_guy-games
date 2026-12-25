@@ -742,5 +742,115 @@ try{
   await p.reload()
   await p.getByText(/通关成功/).waitFor()
   await p.getByText(/经验 200/).waitFor()
+  const guide='跳砸时离开落点，跳过胡萝卜，及时清理蟑螂。'
+  for(const page of [p,phone]){
+    await page.goto(carrotPage)
+    await page.getByText('麦给',{exact:true}).click()
+    await page.waitForSelector('iframe')
+    const guideFrame=page.frames()[1]
+    await guideFrame.evaluate(()=>Promise.all(assets))
+    for(const rage of [false,true]){
+      const lines=await guideFrame.evaluate(rage=>{
+        startRabbit();boss.rage=rage;boss.phase='stalk';activate('pause');frame()
+        return {lines:pauseGuide(),touch,mode,keys:buttons.map(b=>b.key)}
+      },rage)
+      assert.equal(lines.mode,'pause')
+      assert.equal(lines.lines.at(-1),guide)
+      assert.equal(lines.lines.some(line=>/俯冲|激光/.test(line)),false)
+      assert.equal(lines.touch,page===phone)
+    }
+  }
+
+  const adventureMenu=pathToFileURL(offlineFile).href
+  const seedCarrot=async page=>{
+    await page.goto(adventureMenu)
+    await page.evaluate(()=>{
+      const run=Adventure.begin('maigei','carrot-rescue')
+      run.completed=['upside-down-street'];run.hp=100;run.boons=['power']
+      localStorage.setItem('junman.v1:'+location.pathname,JSON.stringify(run))
+    })
+    await page.reload()
+    await page.getByText('继续 · 胡萝卜营救').click()
+    await page.waitForSelector('iframe')
+    const frame=page.frames()[1]
+    await frame.waitForFunction(()=>typeof startRabbit==='function')
+    await frame.evaluate(()=>Promise.all(assets))
+    return frame
+  }
+  const menuClear=async page=>{
+    await page.getByText('继续 · 胡萝卜营救').waitFor()
+    assert.equal(await page.getByText(/通关成功/).count(),0)
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('junman.v1:'+location.pathname)))
+    assert.equal(saved.pending,false)
+    assert.equal(saved.stage,'carrot-rescue')
+  }
+
+  farm=await seedCarrot(p)
+  await farm.evaluate(()=>{startRabbit();frame()})
+  await p.keyboard.press('Escape')
+  assert.equal(await farm.evaluate(()=>mode+' '+buttons.some(b=>b.key==='levels')),'pause true')
+  await p.keyboard.press('Enter')
+  assert.equal(await farm.evaluate(()=>mode),'play')
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('l')
+  await menuClear(p)
+  await p.getByText('继续 · 胡萝卜营救').click()
+  await p.waitForSelector('iframe')
+  farm=p.frames()[1]
+  await farm.evaluate(()=>Promise.all(assets))
+  await farm.evaluate(()=>{startRabbit();hero.inv=0;hero.hp=1;damage(30,1);frame()})
+  assert.equal(await farm.evaluate(()=>mode),'lost')
+  await p.keyboard.press('l')
+  await menuClear(p)
+
+  const tapMenu=async(page,label)=>{
+    const frame=await seedCarrot(page)
+    await frame.evaluate(()=>{startRabbit();activate('pause');frame()})
+    const point=await canvasPoint(page,640,640)
+    if(label==='portrait')await page.touchscreen.tap(point.x,point.y)
+    else await page.touchscreen.tap(point.x,point.y)
+    await menuClear(page)
+    await page.getByText('继续 · 胡萝卜营救').click()
+    await page.waitForSelector('iframe')
+    const again=page.frames()[1]
+    await again.evaluate(()=>Promise.all(assets))
+    await again.evaluate(()=>{startRabbit();activate('pause');frame()})
+    const resume=await canvasPoint(page,775,526)
+    await page.touchscreen.tap(resume.x,resume.y)
+    assert.equal(await again.evaluate(()=>mode),'play')
+    await again.evaluate(()=>{hero.inv=0;hero.hp=1;damage(30,1);frame()})
+    assert.equal(await again.evaluate(()=>mode),'lost')
+    const back=await canvasPoint(page,640,640)
+    await page.touchscreen.tap(back.x,back.y)
+    await menuClear(page)
+  }
+  await phone.setViewportSize({width:844,height:390})
+  await tapMenu(phone,'landscape')
+  await phone.setViewportSize({width:390,height:844})
+  await tapMenu(phone,'portrait')
+
+  farm=await seedCarrot(p)
+  const bugHit=await farm.evaluate(()=>{
+    startRabbit();boss.phase='stalk';field=0
+    hero.edge=0;hero.energy=0;hero.dir=1;hero.act=null;hero.chain=0;hero.combo=0
+    bugs=[{x:hero.x+40,y:hero.y,hp:16,flash:0,dir:-1}]
+    attack()
+    const first=hero.act.damage
+    strike(hero.act)
+    const after={hp:bugs[0]?.hp||0,energy:hero.energy,attack:hero.attack,damage:first,left:bugs.length}
+    strike(hero.act)
+    const again={hp:bugs[0]?.hp||0,energy:hero.energy,left:bugs.length}
+    field=1;hero.energy=0;hero.act=null;hero.chain=0
+    bugs=[{x:hero.x+40,y:hero.y,hp:16,flash:0,dir:-1}]
+    attack();strike(hero.act)
+    return {after,again,fieldEnergy:hero.energy,fieldLeft:bugs.length}
+  })
+  assert.equal(bugHit.after.damage,14)
+  assert.equal(bugHit.after.attack,1.15)
+  assert.equal(bugHit.after.left,0)
+  assert.equal(bugHit.after.energy,5)
+  assert.deepEqual(bugHit.again,{hp:0,energy:5,left:0})
+  assert.equal(bugHit.fieldEnergy,0)
+  assert.equal(bugHit.fieldLeft,0)
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
 }finally{await b.close()}
