@@ -611,6 +611,11 @@ try{
     send('win',13,hero.hp)
   })
   await p.getByText(/通关成功/).waitFor()
+  const rewardButton=await p.getByText(/强攻/).boundingBox()
+  await p.mouse.move(rewardButton.x+rewardButton.width/2, rewardButton.y+rewardButton.height-1)
+  const rewardBox=await p.getByText(/强攻/).boundingBox()
+  await p.waitForTimeout(80)
+  assert.deepEqual(await p.getByText(/强攻/).boundingBox(), rewardBox)
   await p.getByText(/强攻/).click()
   await p.waitForSelector('iframe')
   farm=p.frames()[1]
