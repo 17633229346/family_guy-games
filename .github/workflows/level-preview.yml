@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ['Level push']
+    # A bot merge using GITHUB_TOKEN may not generate a push workflow.
+    workflows: ['Level push', 'Review and merge']
     types: [completed]
   delete:
   workflow_dispatch:
@@ -21,7 +22,10 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'codex/level-')) ||
-       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Review and merge' &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Level push' &&
+        github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         startsWith(github.event.workflow_run.head_branch, 'codex/level-')))
     runs-on: ubuntu-24.04
