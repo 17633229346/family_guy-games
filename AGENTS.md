@@ -6,7 +6,7 @@
 | --- | --- |
 | 了解冷面俊男的架构与运行流程 | [冷面俊男历险记 · 架构图](games/lengmian-junman/AGENTS.md) |
 | 用 AI 开发一关 | [关卡作者规则](games/lengmian-junman/levels/AGENTS.md) · [协作指南和提示词](games/lengmian-junman/docs/关卡协作.md) |
-| 手机跨网络试玩单关 | [操作流程](games/lengmian-junman/docs/关卡协作.md#手机跨网络试玩) · [Pages 工作流](.github/workflows/level-preview.yml) · [构建脚本](.github/level_preview.py) |
+| 手机开发调试、单关试玩、完整游戏 | [操作流程](games/lengmian-junman/docs/关卡协作.md#手机跨网络试玩) · [Pages 工作流](.github/workflows/level-preview.yml) · [开发分支](.github/level_preview.py) · [主分支](.github/main-previews.mjs) |
 | 修改乱吃东西的下场 | [游戏说明](games/bite-five/README.md) · [源码](games/bite-five/src/) |
 | 本地运行、提交 PR 或发布 | [仓库说明](README.md) |
 

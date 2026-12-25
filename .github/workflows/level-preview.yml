@@ -42,27 +42,24 @@ jobs:
           package-manager-cache: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y webp qrencode
+          sudo apt-get install -y webp qrencode zip
       - id: site
         run: |
           base=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
           unset GH_TOKEN
           [[ "$base" == https://* ]]
           python3 -I .github/level_preview.py
-          # Keep the first level playable even without a development branch.
-          first=site/preview/upside-down-street
-          if [[ ! -f "$first/index.html" ]]; then
-            (cd games/lengmian-junman && node platform/levels.mjs preview upside-down-street)
-            mkdir -p "$first"
-            cp games/lengmian-junman/output/preview/upside-down-street.html "$first/index.html"
-          fi
+          (cd games/lengmian-junman && node build.mjs && node ../../.github/main-previews.mjs)
           levels=()
-          for page in site/preview/*/index.html; do
+          for page in site/game/index.html site/preview/main/*/index.html site/preview/*/index.html; do
             [[ -f "$page" ]] || continue
             dir=$(dirname "$page")
-            id=$(basename "$dir")
-            qrencode -s 6 -o "$dir/qr.png" "${base%/}/preview/$id/"
-            levels+=("$id")
+            path=${dir#site/}
+            qrencode -s 6 -o "$dir/qr.png" "${base%/}/$path/"
+            if [[ "$path" == preview/upside-down-street ]] && cmp -s "$page" site/preview/main/upside-down-street/index.html; then
+              continue
+            fi
+            levels+=("$path")
           done
           echo "levels=${levels[*]}" >> "$GITHUB_OUTPUT"
         env:
@@ -89,7 +86,13 @@ jobs:
           BASE: ${{ steps.publish.outputs.page_url }}
           LEVELS: ${{ needs.build.outputs.levels }}
         run: |
-          for id in $LEVELS; do
-            url="${BASE%/}/preview/$id/"
+          echo "## [试玩首页](${BASE%/}/)" >> "$GITHUB_STEP_SUMMARY"
+          for path in $LEVELS; do
+            url="${BASE%/}/$path/"
+            case "$path" in
+              game) id="完整冒险" ;;
+              preview/main/*) id="主分支单关试玩 · ${path##*/}" ;;
+              *) id="开发调试 · ${path##*/}" ;;
+            esac
             printf '### [%s](%s)\n\n![扫码试玩](%sqr.png)\n\n' "$id" "$url" "$url"
           done >> "$GITHUB_STEP_SUMMARY"
