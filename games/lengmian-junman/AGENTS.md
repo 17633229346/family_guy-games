@@ -42,6 +42,7 @@ output/        自动生成的试玩文件、发布包和测试截图
 | --- | --- |
 | 首次创建草稿 | `npm run new -- gravity-factory` |
 | 修改后重新生成单关预览 | `npm run dev -- gravity-factory` |
+| 手机跨网络试玩 | [推送同名关卡分支，扫码试玩](docs/关卡协作.md#手机跨网络试玩) |
 | 查看共享角色 | `npm run character` |
 | 提交前检查是否改到了其他目录 | `npm run scope -- gravity-factory` |
 | 完整构建与测试 | `npm ci --ignore-scripts` → `npm run build` → `npm test` |
