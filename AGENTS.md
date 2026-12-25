@@ -10,7 +10,7 @@
 | 修改乱吃东西的下场 | [游戏说明](games/bite-five/README.md) · [源码](games/bite-five/src/) |
 | 本地运行、提交 PR 或发布 | [仓库说明](README.md) |
 
-冷面俊男采用一关一分支、单关 PR。开工、提交和送审步骤见[Git 提交规划](games/lengmian-junman/docs/关卡协作.md#git-提交规划)。
+冷面俊男关卡开发统一使用 `level/<关卡代号>`，一关一分支、单关 PR。开工、提交和送审步骤见[Git 提交规划](games/lengmian-junman/docs/关卡协作.md#git-提交规划)。
 
 ## 目录和责任
 

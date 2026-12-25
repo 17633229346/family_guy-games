@@ -1,7 +1,7 @@
 name: Level push
 on:
   push:
-    branches: ['codex/level-*']
+    branches: ['level/*']
 
 # The publisher runs from the default branch, even for a level branch push.
 permissions: {}
