@@ -1,5 +1,5 @@
 ;(()=>{
-  const {list,preview,runtime}=/* config */
+  const {list,preview,single,runtime}=/* config */
   const pages=new Map()
   window.registerLevel=(id,page)=>pages.set(id,page)
   const root=document.querySelector('main')
@@ -65,10 +65,10 @@
     element('p',Adventure.roster[run.hero].name+' · Lv.'+s.level+' · 生命 '+run.hp+'/'+s.maxHp+' · 经验 '+run.xp)
   }
   function select(){
-    screen(preview?'单关调试 · '+list[0].title:'冷面俊男历险记')
-    element('p','选择冒险者 · 本轮途中不能更换')
+    screen(preview?(single?'单关试玩 · ':'单关调试 · ')+list[0].title:'冷面俊男历险记')
+    element('p',single?'1 级满血开局 · 无前关强化 · 不影响冒险存档':'选择冒险者 · 本轮途中不能更换')
     let lv,energy,invincible,infinite
-    if(preview){
+    if(preview&&!single){
       const tools=element('section','')
       function option(label,values){
         const field=element('label',label+' ',tools)
@@ -91,7 +91,7 @@
     for(const [id,f] of Object.entries(Adventure.roster)){
       const b=button('',()=>{
         const start=Adventure.begin(id,list[0].id)
-        if(preview){
+        if(preview&&!single){
           start.xp=(Number(lv.value)-1)*40
           start.hp=Adventure.stats(start).maxHp
           debug={energy:infinite.checked?100:Number(energy.value),invincible:invincible.checked,infinite:infinite.checked}
@@ -126,6 +126,12 @@
     })
   }
   function reward(){
+    if(single){
+      screen('单关试玩完成')
+      summary()
+      button('重新选人',home).focus()
+      return
+    }
     screen('通关成功 · 选择一项强化')
     summary()
     element('p','强化持续本轮冒险，结算后回复 25 点生命')
@@ -141,7 +147,7 @@
   function failure(title){
     screen(title)
     button('重试本关',play).focus()
-    button(preview?'返回调试':'返回菜单',home)
+    button(preview&&!single?'返回调试':'返回菜单',home)
   }
   function play(){
     const item=list.find(l=>l.id===run.stage)
@@ -154,7 +160,7 @@
       frame=document.createElement('iframe')
       frame.title=item.title
       frame.sandbox='allow-scripts'
-      const init=JSON.stringify({run,debug,practice,preview}).replaceAll('<','\\u003c')
+      const init=JSON.stringify({run,debug,practice,preview:preview&&!single}).replaceAll('<','\\u003c')
       frame.srcdoc=pages.get(item.id).replace('/* runtime */',()=>{
         const shared='const Adventure=('+createAdventure.toString()+')('+JSON.stringify(Adventure.roster)+')'
         return shared+';\n'+runtime.replace('/* session */',()=>init)

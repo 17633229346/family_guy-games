@@ -41,3 +41,24 @@ git update-ref -d "${prefix}beta"
 publish third
 test ! -e third/preview/beta
 test -f third/preview/alpha/index.html
+
+# Simulate main with a second published level and a draft.
+mkdir .github
+cp "$root/.github/main-previews.mjs" .github/
+cp "$root/$game/build.mjs" "$game/"
+cp -R "$root/$game/levels/upside-down-street" "$game/levels/"
+mkdir "$game/levels-main"
+mv "$game/levels/broken" "$game/levels-main/"
+sed 's/"published": false/"published": true/' "$game/platform/template/level.json" > "$game/levels/alpha/level.json"
+mv third site
+(cd "$game" && node build.mjs && node ../../.github/main-previews.mjs)
+grep -q '第 2 关' site/index.html
+grep -q '草稿' site/index.html
+grep -q 'level-alpha\.' site/game/index.html
+if grep -q 'level-beta\.' site/game/index.html; then exit 1; fi
+grep -q 'registerLevel("beta"' site/preview/main/beta/index.html
+grep -q 'registerLevel("alpha"' site/preview/main/alpha/index.html
+cmp site/preview/main/upside-down-street/index.html site/preview/upside-down-street/index.html
+grep -q '"preview":true,"single":false' site/preview/alpha/index.html
+grep -q '"preview":true,"single":true' site/preview/main/alpha/index.html
+grep -q '"preview":false,"single":false' site/game/index.html
