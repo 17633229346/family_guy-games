@@ -36,6 +36,8 @@ output/        自动生成的试玩文件、发布包和测试截图
 
 ## 开发与提交
 
+关卡开发分支固定为 `level/<关卡代号>`，例如 `level/gravity-factory` 对应 `levels/gravity-factory/`。推送该分支会公开调试页面。其他任务的分支命名不受此规则约束。
+
 在 `games/lengmian-junman/` 执行命令，把 `gravity-factory` 换成自己的关卡代号。
 
 | 步骤 | 命令 |

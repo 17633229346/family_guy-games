@@ -5,7 +5,7 @@ root=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 game=games/lengmian-junman
-prefix=refs/remotes/origin/codex/level-
+prefix=refs/remotes/origin/level/
 git init -q "$tmp"
 cd "$tmp"
 mkdir -p "$game/levels"
@@ -24,6 +24,13 @@ for id in alpha beta; do
   cp -R "$game/platform/template" "$game/levels/$id"
   snapshot "$id"
 done
+# A valid level on an unrelated or legacy branch must stay off Pages.
+cp -R "$game/platform/template" "$game/levels/hidden"
+git add "$game/levels/hidden"
+hidden=$(git -c user.name=test -c user.email=test@example.org commit-tree "$(git write-tree)" -m hidden)
+for ref in codex/level-hidden feat/hidden level/team/hidden; do
+  git update-ref "refs/remotes/origin/$ref" "$hidden"
+done
 mkdir "$game/levels/broken"
 ln -s /dev/null "$game/levels/broken/link"
 snapshot broken
@@ -32,6 +39,7 @@ grep -q 'registerLevel("alpha"' first/preview/alpha/index.html
 if grep -q 'registerLevel("beta"' first/preview/alpha/index.html; then exit 1; fi
 test -f first/preview/beta/index.html
 test ! -e first/preview/broken
+test ! -e first/preview/hidden
 echo '// updated' >> "$game/levels/alpha/game.js"
 snapshot alpha
 publish second

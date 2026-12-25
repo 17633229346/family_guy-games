@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 GAME = Path("games/lengmian-junman")
-PREFIX = "refs/remotes/origin/codex/level-"
+PREFIX = "refs/remotes/origin/level/"
 
 
 def git(*args):
