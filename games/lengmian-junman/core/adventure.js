@@ -5,7 +5,7 @@ function createAdventure(roster){
     const level=1+Math.floor((run.xp+kills*10)/40)
     const count=id=>run.boons.filter(x=>x===id).length
     return {level,maxHp:100+(level-1)*5+25*count('life'),
-      attack:1+(level-1)*.04+count('power')*.15,cooldown:.88**count('focus')}
+      attack:(100+(level-1)*4+count('power')*15)/100,cooldown:.88**count('focus')}
   }
   function begin(hero,stage){
     if(!Object.hasOwn(roster,hero))throw Error('未知角色')

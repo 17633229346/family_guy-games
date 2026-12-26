@@ -291,7 +291,7 @@ try{
     hero.hp=70;hero.x=enemies[0].x-72
     press('punch')
     for(let i=0;i<59;i++)blade.tick(.008)
-    check(hero.hp===74&&hero.energy===20&&enemies[0].hp===37,'four thrusts, heal and charge')
+    check(hero.hp===78&&hero.energy===20&&enemies[0].hp===37,'four thrusts, heal and charge')
     press('kick')
     check(Math.abs(hero.charge-.35)<.001,'preloaded draw')
     press('step')

@@ -109,7 +109,7 @@ function createRealtimeSkills(io){
       if(!e.hp&&has('jKill')&&!a.healed){a.healed=true;restore(4)}
     }
     if(a.type==='thrust'){
-      if(first)restore(1)
+      if(first)restore(kit.punch.healPerThrust)
       if(a.index<=3)a.marks.set(e,(a.marks.get(e)||0)+1)
       if(a.index===a.count){
         sword.ui=1.05+(has('uiTime') ? .5:0)

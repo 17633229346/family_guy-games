@@ -120,7 +120,7 @@ function modal(){
     ]
     if(sword()){
       lines[0]=touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'
-      lines[1]='U 连刺每段回 1 血，末刺接 I 拔刀预蓄 35%'
+      lines[1]='U 连刺每刺首次命中回 '+kit.punch.healPerThrust+' 血，末刺接 I 拔刀预蓄 35%'
       lines[2]='I 蓄力接 O 穿身斩，一闪穿敌接 U 回身追刺'
       lines[3]='一闪后下一剑 +6，受击发怒按 F 牛仔捆绑'
       lines[4]='K 侬撒宁啊！眩晕 1.5 秒，攻防 +30% 持续 5 秒'

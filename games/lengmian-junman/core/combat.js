@@ -5,6 +5,13 @@ const Combat=(()=>{
   function player(){
     return {hp:run.hp,energy:debug?.energy||0,cd:{punch:0,kick:0,step:0},...Adventure.stats(run)}
   }
+  // Round once, after skill bonuses, growth and boss defense. Products of
+  // decimal multipliers can land a few floating-point steps below a half.
+  function damage(base,attack,defense=0){
+    const value=base*attack*(1-defense)
+    const half=Math.floor(value)+.5
+    return Math.round(Math.abs(value-half)<=4*Number.EPSILON*value?half:value)
+  }
   function hit(p,action,target,ultimate){
     if(target.hp<=0||action.hit.has(target))return false
     action.hit.add(target)
@@ -26,5 +33,5 @@ const Combat=(()=>{
   function cooldown(p){
     return {punch:kit.punch.cd*p.cooldown,kick:kit.kick.cd*p.cooldown,step:kit.step.cd*p.cooldown}
   }
-  return {player,hit,reward,ultimate,cooldown}
+  return {player,damage,hit,reward,ultimate,cooldown}
 })()
