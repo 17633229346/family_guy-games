@@ -27,7 +27,10 @@ function loadArt(id){
 }
 
 const ink='#0c1025', cream='#fff6df', gold='#ffdb58', mint='#63f7cc', red='#ff5758', pink='#ff87bb'
+const tea={color:'#ffc479',wind:.95,speed:420,cd:3.25,damage:5,slow:.30,duration:2}
+let sticky=0,walkPenalty=0
 const food={
+  boba:{name:'珍珠奶茶',hp:68,h:153,speed:96,range:565,color:tea.color},
   chicken:{name:'拳击鸡腿',hp:82,h:138,speed:128,range:103,color:gold,
     frames:[[80,4,340,510],[6,520,494,488]]},
   soda:{name:'续杯汽水',hp:68,h:134,speed:108,range:466,color:mint,
@@ -42,8 +45,8 @@ const food={
     frames:[[625,20,591,580],[636,642,605,580]]}
 }
 const waves=[
-  {tip:'汽水会给自己和同伴回血，击中汽水就能打断治疗',group:[['chicken',625],['soda',963]]},
-  {tip:'甜甜圈倒下会爆炸，拉开距离，也可以用它震晕敌人',group:[['donut',525],['chicken',779],['soda',1050]]},
+  {tip:'奶茶命中会减速，等珍珠飞近再跳起或闪避',group:[['boba',728],['chicken',1025]]},
+  {tip:'打断汽水回血，甜甜圈倒下时躲开爆炸',group:[['donut',525],['chicken',779],['soda',1050]]},
   {tip:'跳过螺蛳粉的米粉鞭，趁它收招时反打',group:[['snail',601],['donut',965]]},
   {tip:'躲开冒菜的落点，再跳过两侧的辣浪',group:[['donut',484],['stew',742],['soda',1085]]}
 ]
@@ -635,6 +638,7 @@ function drawBook(){
 }
 
 function spawn(index){
+  sticky=0
   wave=index
   if(knight)clearLinks()
   oilIn=rand(3.5,5)
@@ -912,7 +916,7 @@ function updateHero(dt){
   }else if(!move&&!me.stun&&dir){
     running=true
     me.dir=dir
-    me.x+=dir*368*dt*(chargedSword&&has('edgeFoot')?1.08:1)
+    me.x+=dir*368*(1-walkPenalty)*dt*(chargedSword&&has('edgeFoot')?1.08:1)
   }
   if(move){
     const close=move.type==='jab'&&foes.some(e=>Math.abs(e.x-me.x)<93&&(e.x-me.x)*move.dir>0)
@@ -938,6 +942,7 @@ const oilHealPerSecond=30
 let boss=null, film=null, pool=null
 const bossName=()=>boss.bar===1?'88斤神秘女人':'碳水教母'
 function startBoss(){
+  sticky=0
   wave=waves.length
   if(knight)clearLinks()
   boss=Object.assign(level.boss(...bossHealth),{
@@ -1287,13 +1292,19 @@ function walk(e,dt){
     }
   }
   if(dist>e.range||e.cd>0){
-    const retreat=e.kind==='soda'&&dist<271
+    const retreat=(e.kind==='soda'||e.kind==='boba')&&dist<271
     const dir=retreat?-e.dir:dist>e.range?e.dir:0
     e.x+=dir*e.speed*dt
     if(dir)e.phase+=dt*9
     return
   }
-  if(e.kind==='pot'){
+  if(e.kind==='boba'){
+    // Commit to the visible line for the whole windup. No homing after release.
+    const distance=Math.max(90,dist-53)
+    e.slope=clamp((me.z+71-119)/distance,-.42,.5)
+    state(e,'brew',tea.wind)
+    sound(235,620,.4,'triangle',.04)
+  }else if(e.kind==='pot'){
     state(e,'launch',.83)
   }else if(e.kind==='snail'&&e.previous!=='whip'){
     state(e,'whip',.86)
@@ -1337,6 +1348,17 @@ function updateFoe(e,dt){
         e.healCD=4.7
         e.cd=.7
         state(e,'recover',.29)
+      }
+      break
+    case 'brew':
+      if(e.left<=0){
+        const speed=tea.speed/Math.hypot(1,e.slope)
+        shots.push({kind:'tea',source:e,x:e.x+e.dir*53,z:119,dir:e.dir,
+          speed,vz:speed*e.slope,t:0,damage:tea.damage})
+        e.cd=tea.cd
+        state(e,'recover',.42)
+        burst(e.x+e.dir*53,floor-119,tea.color,7)
+        sound(660,95,.19,'triangle')
       }
       break
     case 'shoot':
@@ -1429,6 +1451,20 @@ function updateShots(dt){
     a.t+=dt
     if(a.kind==='rock'){updateRock(a);continue}
     a.x+=a.dir*dt*a.speed
+    if(a.kind==='tea'){
+      // One collision for the whole splash, including its decorative pearl trail.
+      a.z+=a.vz*dt
+      if(a.z<0||a.z>floor||a.t>2.4){a.spent=true;continue}
+      if(Math.abs(a.x-me.x)<46&&a.z>=me.z-12&&a.z<=me.z+140){
+        a.spent=true
+        if(hurt(a.damage,a.dir,a.source)&&p.hp>0){
+          sticky=tea.duration
+          pop(me.x,floor-me.z-141,'黏住了！',tea.color)
+        }
+        burst(a.x,floor-a.z,tea.color,14)
+      }
+      continue
+    }
     if(Math.abs(a.x-me.x)<50&&me.z<a.z+22){
       hurt(a.damage,a.dir,a.source)
       burst(a.x,floor-a.z,a.kind==='pepper'?red:mint)
@@ -1487,7 +1523,10 @@ function update(dt){
   elapsed+=dt
   field=field>dt+1e-9?field-dt:0
   const slow=field ? .2 : 1
+  // Only weight walking on the final partial frame. Skill timing stays intact.
+  walkPenalty=sticky>0&&dt>0?tea.slow*Math.min(1,sticky/dt):0
   updateHero(dt*(field?2:1))
+  sticky=sticky>dt+1e-9?sticky-dt:0
   if(film)return
   if(foes.some(e=>!e.hp))foes=alive()
   for(const e of foes)updateFoe(e,dt*(e===boss&&e.state==='discard'?1:slow))
@@ -1508,6 +1547,7 @@ function update(dt){
   updateHazards(dt)
   if(p.hp<=0){ended=true;level.lose();return}
   if(!foes.length&&!hazards.length){
+    sticky=0
     shots=[]
     between=1.65
     charge=move=null
@@ -2246,11 +2286,89 @@ function drawFilm(){
   ctx.restore()
 }
 
+function pearl(x,y,r){
+  oval(x,y,r,r,'#321932',ink,1.8)
+  oval(x-r*.26,y-r*.37,r*.36,r*.21,'#a67c99')
+}
+function drawBoba(e,by,ht){
+  const brewing=e.state==='brew',u=brewing?1-e.left/e.duration:0
+  const pulse=brewing?Math.sin(u*38)*u:0
+  ctx.save()
+  ctx.translate(e.x,by)
+  ctx.scale(e.dir,ht/e.h)
+  // Boots, swinging fists and a broad, sealed cup with a bent striped straw.
+  for(const d of [-1,1]){
+    const hop=e.state==='walk'?Math.sin(e.phase)*d*4:0
+    oval(18*d+4,-8+hop,16,9,'#713352',ink,4)
+    oval(18*d+8,-11+hop,7,2.5,'#fba3a9')
+    const fy=-55+10*d-18*u
+    path([29*d,-65,49*d,fy],'',ink,11)
+    oval(49*d,fy,11,13,'#ffd994',ink,4)
+    oval(49*d+2,fy-5,5,3,cream)
+  }
+  const bend=brewing?1:0
+  const tube=[8,-104,17,-144,30,-144,53,-119-19*(1-bend)]
+  path(tube,'',ink,18)
+  path(tube,'','#ef3767',11)
+  path([12,-119,14,-127],'',cream,11)
+  path([35,-144+5*bend,40,-143+11*bend],'',cream,9)
+  oval(53,-119-19*(1-bend),5,7,ink,'#ff8595',2)
+  ctx.save()
+  ctx.translate(0,-65)
+  ctx.scale(1+u*.13+pulse*.025,1-u*.05)
+  ctx.translate(0,65)
+  const cup=[-42,-111,42,-111,31,-20,23,-13,-23,-13,-31,-20]
+  path(cup,gradient(-111,99,[[0,'#fff3cf'],[.32,'#ffc679'],[.78,'#d6803b'],[1,'#813653']]),ink,5)
+  ctx.save()
+  ctx.clip()
+  path([-42,-95,-8,-89,13,-98,44,-91,43,-112,-42,-112],'#fff4d1')
+  for(let i=0;i<6;i++)oval(-35+14*i,-93+Math.sin(i+time*4)*3,9,5,'#fff4d1')
+  for(const [x,y,r] of [[-25,-38,8],[-10,-42,7],[6,-38,9],[23,-42,8],[-19,-24,9],[-2,-24,8],[16,-24,9]])
+    pearl(x,y+Math.sin(time*5+x)*(1+4*u),r)
+  path([-34,-89,-28,-35],'','#fffae793',5)
+  ctx.restore()
+  rect(-47,-119,94,15,'#ff5375',7,ink,4)
+  rect(-41,-116,79,4,'#ffdabd',2)
+  for(const d of [-1,1]){
+    const x=5+17*d
+    oval(x,-74,10,12,cream,ink,3)
+    oval(x+3,-73,5,8,ink)
+    oval(x+4,-77,2,2,cream)
+    path([x-11*d,-80,x+10*d,-90-3*u],'',ink,5)
+    oval(5+24*d,-60,5+4*u,3+3*u,'#f16c55')
+  }
+  if(brewing)oval(5,-56,5+u*3,5+u*3,ink,cream,2)
+  else path([-5,-58,3,-52,16,-60],'',ink,4)
+  ctx.restore()
+  if(brewing){
+    arc(53,-119,20,u,tea.color,5)
+    oval(53,-119,4+u*9,4+u*9,tea.color,cream,2)
+    pearl(53,-119,3+u*4)
+  }
+  ctx.restore()
+}
+function drawTea(a){
+  ctx.save()
+  ctx.translate(a.x,floor-a.z)
+  ctx.scale(a.dir,1)
+  ctx.rotate(-Math.atan2(a.vz,a.speed))
+  const tail=Math.min(1,a.t*6)
+  for(let i=4;i>=1;i--){
+    const r=12-i*1.6,x=-i*19*tail,y=Math.sin(a.t*22+i*5)*8*tail
+    oval(x,y,r*1.55,r,tea.color,ink,2)
+    if(i%2===0)pearl(x,y,r*.69)
+    else oval(x,y-4,r*.7,2,cream)
+  }
+  oval(0,0,23,16,tea.color,ink,3)
+  oval(2,-7,12,4,cream)
+  pearl(5,2,10)
+  ctx.restore()
+}
 function drawFoe(e){
   if(e===boss)return drawBoss()
   const {state:s,kind:k,x,h,color}=e
   const active=['rocket','roll','spin','heal','shoot','lash','punch','land'].includes(s)
-  const frame=e.frames[Number(active)]
+  const frame=e.frames?.[Number(active)]
   const by=floor-e.z
   const ht=e.caught ? h*clamp(boss.left/boss.duration+.25,.25,1) : h+(s==='walk'?Math.sin(time*4+e.phase)*2.6:0)
   const y=by-ht
@@ -2259,7 +2377,8 @@ function drawFoe(e){
     ctx.shadowBlur=19
     ctx.shadowColor=s==='heal'?mint:cream
   }
-  if(k==='donut'&&active){
+  if(k==='boba')drawBoba(e,by,ht)
+  else if(k==='donut'&&active){
     ctx.translate(x,by-h/2)
     ctx.rotate(s==='roll'?e.phase:time*e.dir*8)
     sprite('mobs',frame,0,h/2,h,-e.dir)
@@ -2271,7 +2390,7 @@ function drawFoe(e){
   ctx.restore()
   if(e.caught)return
   const width=e.elite?172:99, tx=clamp(x,width*.55,W-width*.55)
-  const signals={launch:'冲拳',wind:'出拳',spin:'滚动',whip:'米粉鞭',aim:'跳砸',leap:'跳砸',heal:'回血中',dizzy:'眩晕',shoot:'气泡'}
+  const signals={brew:'蓄力喷射',launch:'冲拳',wind:'出拳',spin:'滚动',whip:'米粉鞭',aim:'跳砸',leap:'跳砸',heal:'回血中',dizzy:'眩晕',shoot:'气泡'}
   const signal=signals[s]
   const tip=e.elite&&k!=='pot' ? (signal?e.name+' · '+signal:'精英 · '+e.name) : signal||e.name
   const col=s==='heal'?mint:s==='dizzy'?gold:signal?'#ff956b':color
@@ -2294,6 +2413,22 @@ function tell(e){
   if(e===boss)return bossTell()
   if(e.caught)return
   const {state:s,x,dir:d}=e, u=e.duration?1-e.left/e.duration:0
+  if(s==='brew'){
+    const px=x+53*d,py=floor-e.z-119
+    const reach=Math.min(640,e.slope<0?(floor-py)/-e.slope:Infinity)
+    ctx.save()
+    ctx.setLineDash([12,10])
+    ctx.lineDashOffset=-time*42
+    const ray=[px,py,px+d*reach,py-reach*e.slope]
+    path(ray,'',ink,7)
+    path(ray,'',u>.74?'#ff725a':tea.color,4)
+    ctx.restore()
+    for(const t of [.28,.58,.88]){
+      const dx=reach*t
+      const ax=px+d*dx,ay=py-e.slope*dx
+      path([ax-9*d,ay-7,ax,ay,ax-9*d,ay+7],'',cream,3)
+    }
+  }
   if(s==='aim'||s==='leap')warning(e.to,141,'#ff5539',s==='aim'?u*.47:.47+.53*u)
   if(['wind','whip','spin','launch'].includes(s)){
     const range=s==='whip'?462:s==='spin'||s==='launch'?490:164
@@ -2332,6 +2467,7 @@ function drawWhip(e){
   }
 }
 function drawShot(a){
+  if(a.kind==='tea')return drawTea(a)
   const x=a.x,y=floor-a.z
   if(a.kind==='rock'){
     warning(a.to,100,'#ff8343',.48+.52*a.t/a.duration)
@@ -2459,6 +2595,13 @@ function hud(){
         paint('',cream,3)
       }
     }
+  }
+  if(sticky>0){
+    const y=(field||tooth||anger||chargedSword||p.cd.lasso?151:111)+(sword.boost?48:0)
+    rect(34,y,215,40,'#27172aee',11,tea.color,2)
+    pearl(52,y+17,9)
+    label('移速 −'+Math.round(tea.slow*100)+'%   '+(Math.ceil(sticky*10-1e-9)/10).toFixed(1)+'s',151,y+17,20,tea.color)
+    rect(44,y+32,195*sticky/tea.duration,4,tea.color,2)
   }
   if(sword.boost>0){
     rect(34,111,300,40,'#091f32f0',10,mint)
@@ -2625,6 +2768,10 @@ function render(){
   if(anger){
     const x=anger.x,y=floor-anger.z-anger.h-56+Math.sin(time*8)*4
     path([x-15,y,x+15,y,x,y+16],red,cream,3)
+  }
+  if(sticky>0){
+    oval(me.x,floor-me.z-4,48,8,'#fca54ea6',tea.color,2)
+    for(let i=-1;i<=1;i++)pearl(me.x+i*32,floor-me.z-9-6*Math.sin(time*8+i),6)
   }
   drawHero()
   for(const e of foes)if(e.state==='lash')drawWhip(e)
