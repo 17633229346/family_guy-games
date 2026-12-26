@@ -100,8 +100,38 @@ const roads=[
   [4080,5550,535,[[4120,380,220],[4800,349,232]],[[0,4530],[4,4780],[3,5140],[1,4940,349]]]
 ]
 let path=roads,floors=[],span=4270,quest=1
+let cratesUp=true,crateBits=[]
+const FEED_TIME=45,FEED_NEED=5,CARROT_MIN=6,CARROT_MAX=8
 function rebuildFloors(){
-  floors=path.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...ledges.map(l=>[...l,i])])
+  floors=path.flatMap(([a,b,y,ledges],i)=>[[a,y,b-a,i],...(quest&&i===2&&!cratesUp?[]:ledges).map(l=>[...l,i])])
+}
+function rabbitYard(){return path[2]}
+function tickCrateBits(dt){
+  for(const bit of crateBits){
+    bit.life-=dt;bit.vy+=1600*dt;bit.x+=bit.vx*dt;bit.y+=bit.vy*dt;bit.r+=bit.vr*dt
+  }
+  crateBits=crateBits.filter(bit=>bit.life>0)
+}
+function blastCrates(){
+  if(!cratesUp)return
+  cratesUp=false
+  rebuildFloors()
+  shake=16
+  sfx('boom',.82)
+  const floor=rabbitYard()[2]
+  for(const [x,y,w] of rabbitYard()[3]){
+    burst(x+w/2,y-18,yellow,110)
+    burst(x+w/2,floor-36,'#e2b56a',86)
+    burst(x+w/2,floor-10,'#c98445',64)
+    for(let i=0;i<12;i++){
+      crateBits.push({
+        x:x+w*(.2+Math.random()*.6),y:y+10+Math.random()*40,
+        vx:(Math.random()-.35)*640,vy:-220-Math.random()*340,
+        r:Math.random()*PI,vr:(Math.random()-.5)*14,
+        w:16+Math.random()*26,h:10+Math.random()*18,life:.95+Math.random()*.35
+      })
+    }
+  }
 }
 rebuildFloors()
 let cooldown
@@ -123,6 +153,7 @@ function enter(n){
   stage=n
   cleared=false
   feed=null
+  if(n===2){cratesUp=true;crateBits=[];rebuildFloors()}
   const [a,b,y,,team]=path[n]
   enemies=team.map(([type,x,level=y])=>{
     return {type,x,y:level,floor:level,...enemyStats(type,chapter),
@@ -378,7 +409,7 @@ function step(dt){
   p.move=false
   if(p.stun)p.x+=p.knock*dt
   else if(feed&&!feed.done){
-    if(dir){p.dir=dir;p.x+=dir*220*dt;p.move=true}
+    if(feed.phase==='play'&&dir){p.dir=dir;p.x+=dir*220*dt;p.move=true}
   }else{
     if(!p.act&&!p.charge&&held.has('attack'))attack()
     if(p.act){
@@ -402,11 +433,11 @@ function step(dt){
   }
   const [a,b,y]=path[stage]
   const goal=quest?path[path.length-1][1]:5550
-  p.x=clamp(p.x,boss?(quest?path[3][0]+45:arenaLeft+45):a+32,cleared&&(!feed||feed.done)?goal:b-44)
+  p.x=clamp(p.x,boss?(quest?rabbitYard()[0]+45:arenaLeft+45):a+32,boss&&quest?rabbitYard()[1]-44:cleared&&(!feed||feed.done)?goal:b-44)
   p.vy+=1860*dt;p.y+=p.vy*dt;p.ground=false
   for(const [x,top,w] of floors){
     if(boss&&!quest&&top!==arenaY)continue
-    if(boss&&quest&&top!==path[3][2])continue
+    if(boss&&quest&&top!==rabbitYard()[2])continue
     if(p.x>=x-6&&p.x<=x+w+6&&prevY<=top&&p.y>=top&&p.vy>=0){
       p.y=top;p.vy=0;p.ground=true;p.jumps=0
     }
@@ -416,7 +447,7 @@ function step(dt){
     damage(12,1,true);teeth=null
     p.x=b-136;p.y=y;p.stun=0;p.vy=0;p.ground=true;p.jumps=0
   }
-  if(quest)tickFarm(dt)
+  if(quest){tickCrateBits(dt);tickFarm(dt)}
   else if(cleared){
     if(stage===3&&p.x>=5350)startBoss()
     else if(stage<3&&p.ground&&p.x>=path[stage+1][0])enter(stage+1)
@@ -503,7 +534,7 @@ function rabbitStatus(){
 }
 function startCarrot(){
   boss=null
-  quest=1;path=farm;span=4920;rebuildFloors()
+  quest=1;path=farm;span=rabbitYard()[1];cratesUp=true;crateBits=[];rebuildFloors()
   mode='play';clock=elapsed=cam=freeze=shake=field=0;started=true
   held.clear();fx=[];ghosts=[];drops=[];carrots=gathered=kills=bossTally=0;feed=null;ally=null;bugs=[];jars=[]
   fruit=[]
@@ -518,20 +549,20 @@ function tickFarm(dt){
   if(!cleared)return
   const p=hero
   if(stage<2&&p.ground&&p.x>=path[stage+1][0])enter(stage+1)
-  else if(stage===2&&feed&&feed.done&&p.ground&&p.x>=path[3][0])startRabbit()
 }
 function startFeed(){
-  const bank=clamp(carrots,5,8)
+  const bank=clamp(carrots,CARROT_MIN,CARROT_MAX)
   carrots=bank
-  feed={time:60,bank,full:0,need:4,shots:[],aim:-.72,power:.62,drag:null,done:false,phase:'play',burp:0}
-  ally={x:path[2][1]-220,y:path[2][2],open:1,mood:'kind'}
+  cratesUp=true;crateBits=[];rebuildFloors()
+  feed={time:FEED_TIME,bank,full:0,need:FEED_NEED,shots:[],aim:-.72,power:.62,drag:null,done:false,phase:'play',burp:0,blast:0}
+  ally={x:path[2][1]-240,y:path[2][2],open:1,mood:'kind'}
   hero.x=path[2][0]+160;hero.y=path[2][2];hero.vx=0
   cam=path[2][0]
   started=true
   label(hero.x,hero.y-180,'投喂兔子',yellow,32)
 }
 function retryFeed(){
-  const hp=hero.hp,bank=feed?feed.bank:clamp(carrots,5,8)
+  const hp=hero.hp,bank=feed?feed.bank:clamp(carrots,CARROT_MIN,CARROT_MAX)
   carrots=bank
   enter(2)
   hero.hp=hp
@@ -565,13 +596,14 @@ function tickFeed(dt){
     f.time=max(0,f.time-dt)
     if(f.charge)f.power=clamp(f.power+dt*.35,.28,1)
   }
-  ally.x=path[2][1]-240+sin(clock*1.3)*36
-  ally.y=path[2][2]
+  const hop=f.phase==='play'?max(0,sin(clock*2.7)):0
+  ally.x=path[2][1]-240+sin(clock*2.15)*88
+  ally.y=path[2][2]-hop*hop*46
   const bowlX=ally.x-70,bowlY=ally.y-18
   for(const s of f.shots){
     s.vy+=980*dt;s.x+=s.vx*dt;s.y+=s.vy*dt
-    const hitRabbit=abs(s.x-ally.x)<54&&abs(s.y-(ally.y-48))<58
-    const hitBowl=abs(s.x-bowlX)<46&&s.y>bowlY-10&&s.y<ally.y+8&&s.vy>0
+    const hitRabbit=abs(s.x-ally.x)<40&&abs(s.y-(ally.y-48))<44
+    const hitBowl=abs(s.x-bowlX)<34&&s.y>bowlY-10&&s.y<ally.y+8&&s.vy>0
     if(hitRabbit||hitBowl){
       s.used=true
       if(f.phase==='play'){
@@ -584,10 +616,24 @@ function tickFeed(dt){
     }else if(s.y>ally.y+20||s.x>path[2][1]+40)s.used=true
   }
   f.shots=f.shots.filter(s=>!s.used)
-  if(f.phase==='burp'||f.phase==='evil'){
+  if(f.phase==='burp'||f.phase==='evil'||f.phase==='blast'){
     f.burp+=dt
-    if(f.burp>1.1){f.phase='evil';ally.mood='evil'}
-    if(f.burp>2.2){f.done=true;f.phase='done';cleared=true;label(p.x,p.y-180,'兔子露出了坏笑',red,32)}
+    if(f.phase!=='blast'&&f.burp>1.1){f.phase='evil';ally.mood='evil'}
+    if(f.phase==='evil'&&f.burp>2.2){
+      f.phase='blast';f.blast=0
+      ally.mood='evil'
+      label(p.x,p.y-180,'兔子露出了坏笑',red,32)
+      blastCrates()
+    }
+    if(f.phase==='blast'){
+      f.blast+=dt
+      if(f.blast>.18&&f.blast<.22)shake=12
+      if(f.blast>1.05){
+        f.done=true;f.phase='done';cleared=true
+        startRabbit()
+        return
+      }
+    }
   }
   if(f.phase==='play'&&(f.time<=0||carrots<=0&&!f.shots.length&&f.full<f.need)){
     f.phase='fail'
@@ -621,14 +667,19 @@ function feedPointer(kind,x,y){
 function startRabbit(again=false){
   if(again)kills=bossTally
   else bossTally=kills
-  stage=3;cam=path[3][0];cleared=false;feed=null
-  enemies=[];shots=[];fruit=[];fx=[];ghosts=[];teeth=null;bugs=[];jars=[]
-  field=shake=freeze=0
+  const yard=rabbitYard(),floor=yard[2]
+  const keepX=!again&&hero?clamp(hero.x,yard[0]+80,yard[0]+420):yard[0]+200
+  const bossX=!again&&ally?clamp(ally.x,yard[0]+720,yard[0]+1100):yard[0]+980
+  stage=2;cam=yard[0];cleared=false;feed=null
+  cratesUp=false;rebuildFloors()
+  enemies=[];shots=[];fruit=[];ghosts=[];teeth=null;bugs=[];jars=[]
+  if(again){fx=[];crateBits=[]}
+  field=freeze=0
   mode='play'
   held.clear()
-  Object.assign(hero,{x:cam+200,y:path[3][2],dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,edge:0,cd:{punch:0,kick:0,step:0}})
+  Object.assign(hero,{x:keepX,y:floor,dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,edge:0,cd:{punch:0,kick:0,step:0}})
   if(again){hero.hp=hero.maxHp;hero.energy=0}
-  boss={x:cam+980,y:path[3][2],dir:-1,hp:480,max:480,phase:'intro',t:0,rage:false,flash:0,speed:1,rate:1,defense:.15,kind:'rabbit'}
+  boss={x:bossX,y:floor,dir:-1,hp:480,max:480,phase:'intro',t:0,rage:false,flash:0,speed:1,rate:1,defense:.15,kind:'rabbit'}
   ally=null
 }
 function rabbitAir(){
@@ -705,9 +756,9 @@ function tickRabbit(dt){
     b.phase='recover';b.t=0
   }
   if(b.phase==='leap'){
-    if(b.t<.35)b.y=path[3][2]-sin(b.t/.35*PI)*150
+    if(b.t<.35)b.y=rabbitYard()[2]-sin(b.t/.35*PI)*150
     else{
-      b.y=path[3][2]
+      b.y=rabbitYard()[2]
       if(b.t<.5){
         shake=8
         if(abs(p.x-b.x)<120&&p.y>b.y-80)damage(14,sign(p.x-b.x))
@@ -720,9 +771,9 @@ function tickRabbit(dt){
   for(const jar of jars){
     if(jar.land)continue
     jar.vy+=1400*dt;jar.x+=jar.vx*dt;jar.y+=jar.vy*dt
-    if(jar.y>=path[3][2]-10){
+    if(jar.y>=rabbitYard()[2]-10){
       jar.land=true
-      for(let i=0;i<3;i++)bugs.push({x:jar.x+i*18-18,y:path[3][2],hp:16,flash:0,dir:-1})
+      for(let i=0;i<3;i++)bugs.push({x:jar.x+i*18-18,y:rabbitYard()[2],hp:16,flash:0,dir:-1})
       burst(jar.x,jar.y-10,'#c47a32',40)
     }
   }
@@ -737,7 +788,7 @@ function tickRabbit(dt){
     s.x+=s.vx*dt;s.y+=s.vy*dt
     if(abs(s.x-p.x)<34&&abs(s.y-p.y+60)<54){damage(s.d,sign(s.vx));s.used=true}
   }
-  const left=path[3][0]-80,right=path[3][1]+80
+  const left=rabbitYard()[0]-80,right=rabbitYard()[1]+80
   shots=shots.filter(s=>!s.used&&s.y<760&&s.x>left&&s.x<right)
 }
 
@@ -821,7 +872,8 @@ function stamp(img,sx,sy,sw,sh,x,y,scale,dir=1){
 function drawHero(x,y,n,dir=1){
   if(run.hero==='maigei'){
     const pose=Math.max(0,Math.min(15,n|0))
-    stamp(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,x,y,.68,dir)
+    // 麦给图集默认朝左，dir=1 表示朝右，绘制时取反。
+    stamp(art.maigei,(pose%4)*256,Math.floor(pose/4)*256,256,256,x,y,.68,-dir)
   }else boy(x,y,n,dir)
 }
 function city(){
@@ -897,7 +949,7 @@ function drawCrate(x,y,w){
 }
 function landscape(){
   for(const [x,y,w,i] of floors){
-    if(boss&&y!==(quest?path[3][2]:arenaY))continue
+    if(boss&&y!==(quest?rabbitYard()[2]:arenaY))continue
     if(x>cam+1290||x+w<cam-10)continue
     if(quest){
       if(y===path[i][2]){
@@ -950,7 +1002,15 @@ function landscape(){
     }
     if(ally&&stage!==2)stamp(art.bunnies,0,0,320,320,ally.x,ally.y,.48,1)
     if(stage===2){
-      for(const [x,y,w] of path[2][3])drawCrate(x,y,w)
+      if(cratesUp)for(const [x,y,w] of path[2][3])drawCrate(x,y,w)
+      for(const bit of crateBits){
+        move(bit.x,bit.y,bit.r)
+        c.globalAlpha=min(1,bit.life*1.6)
+        poly([-bit.w/2,-bit.h/2,bit.w/2,-bit.h/2+2,bit.w/2-2,bit.h/2,-bit.w/2+1,bit.h/2-1],'#c98445',ink,3)
+        line([-bit.w/2+3,0,bit.w/2-3,-1],'#7a431f',2)
+        end()
+        c.globalAlpha=1
+      }
     }
     if(feed){
       const mood=feed.phase==='evil'||feed.phase==='done'||ally.mood==='evil'?2:0
@@ -1188,10 +1248,18 @@ function status(){
   if(field||p.haste)text(field?'力场  '+field.toFixed(1)+'s':'加速  '+hero.haste.toFixed(1)+'s',234,127,22,field?mint:yellow,6)
   if(boss)bossStatus()
   else if(feed&&!feed.done){
-    move(860,24)
-    ribbon(0,0,300,78,ink,white)
-    text('投喂 '+Math.ceil(feed.time)+'s',150,22,22,yellow)
-    text('胡萝卜 '+carrots+'   饱食 '+feed.full+'/'+feed.need,150,52,20,white)
+    move(392,108)
+    ribbon(0,0,496,92,ink,white)
+    if(feed.phase==='play'){
+      text('投喂兔子',248,20,20,yellow)
+      text('已投喂  '+feed.full+' / '+feed.need,118,50,26,mint)
+      text('剩余  '+carrots,292,50,26,'#ffb15a')
+      text(Math.ceil(feed.time)+'s',430,50,28,feed.time<=10?red:white)
+      for(let i=0;i<feed.need;i++)oval(168+i*32,76,10,10,i<feed.full?'#ffb15a':'#8a7394',white,2)
+    }else{
+      text(feed.phase==='blast'?'兔老大轰开了木箱':'兔子露出了坏笑',248,28,24,red)
+      text(feed.phase==='blast'?'场地清空，准备开战':'它在积蓄力量',248,62,20,yellow)
+    }
     end()
   }else{
     move(928,24)
@@ -1269,7 +1337,7 @@ function controls(){
     for(let i=0;i<2;i++)chevron(134+22*i+sin(clock*6)*4,0,yellow)
     end()
   }else if(feed&&!feed.done){
-    text(touch?'拖动瞄准，松手扔出胡萝卜':'左右调整角度，空格加力，按住 J 蓄力松手投掷',640,150,22,white,6)
+    text(feed.phase==='play'?(touch?'拖动瞄准，松手扔出胡萝卜':'左右调整角度，空格加力，按住 J 蓄力松手投掷'):'木箱炸开后立刻开战',640,228,22,white,6)
   }else if(cleared&&stage<3&&hero.x>path[stage][1]-355&&hero.ground){
     text(touch?'继续前进  ›':'空格跳过缺口  ›',path[stage][1]-cam+80,path[stage][2]-105,22,mint,6)
   }else if(!cleared&&hero.x>path[stage][1]-125){
@@ -1370,7 +1438,7 @@ function target(e){
 canvas.onpointerdown=e=>{
   const k=target(e)
   if(e.button!==0)return
-  if(!k&&feed&&!feed.done&&mode==='play'){
+  if(!k&&feed&&feed.phase==='play'&&mode==='play'){
     const [x,y]=point(e)
     unlockSound()
     canvas.setPointerCapture(e.pointerId)
