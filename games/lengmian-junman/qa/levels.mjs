@@ -115,6 +115,17 @@ try{
   await child().evaluate(()=>{for(let i=0;i<4;i++)document.querySelector('button').click()})
   await scene.getByText('U 冲拳').tap()
   assert.equal(await child().evaluate(()=>level.player.energy),15)
+  await page.reload()
+  await page.locator('select').last().selectOption({label:'100'})
+  await page.getByText('麦给',{exact:true}).tap()
+  await scene.getByText('K 侬撒宁啊！').tap()
+  await scene.getByText(/攻防 .*5 回合/).waitFor()
+  await scene.getByText('U 连刺').tap()
+  // Each contact rounds separately. Three 9s and a 16 leave 42.
+  await scene.getByText(/铁甲虫 · 生命 42/).waitFor()
+  assert.equal(await child().evaluate(()=>level.player.energy),0)
+  await scene.getByText('I 拔刀斩').tap()
+  await scene.getByText(/矿虫 · 生命 65/).waitFor()
   await page.goto(base+'test.html')
   await page.getByText('冒险完成').waitFor()
   // Reordering paid stages must not revive them. A genuinely new ID is playable.

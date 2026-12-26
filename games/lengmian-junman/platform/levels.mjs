@@ -11,7 +11,13 @@ const json=value=>JSON.stringify(value).replaceAll('<','\\u003c')
 const roster={}
 for(const id of ['lengmian-junman','qiao-bu-re','xiao-cheng-xu','maigei']){
   const dir='characters/'+id
-  roster[id]={...JSON.parse(read(dir+'/character.json')),image:'data:image/webp;base64,'+readFileSync(dir+'/portrait.webp').toString('base64')}
+  const skills=JSON.parse(read(dir+'/skills.json'))
+  if(skills.style==='fist')Object.assign(skills,JSON.parse(read('characters/fist.json')))
+  const profile=JSON.parse(read(dir+'/character.json'))
+  if(skills.trait!==profile.trait||!['fist','blade'].includes(skills.style)||
+     !['jab','punch','kick','step','ultimate'].every(slot=>skills[slot]?.name))
+    throw Error(dir+'/skills.json 技能定义不完整')
+  roster[id]={...profile,skills,image:'data:image/webp;base64,'+readFileSync(dir+'/portrait.webp').toString('base64')}
 }
 const adventure=read('core/adventure.js').replace('/* roster */',()=>json(roster))
 function folder(id){
@@ -25,7 +31,7 @@ export function pack(id,dir=folder(id)){
     throw Error(dir+'/level.json 需要标题 title、布尔值 published 和整数 order')
   if(!Number.isSafeInteger(maxKills)||maxKills<0||maxKills>1000||order<=0)throw Error(dir+' 需要正整数 order，maxKills 须在 0 到 1000 之间')
   checkCharacters(dir,characters)
-  const code=read(dir+'/game.js')
+  const code=read(dir+'/game.js').replace('/* side-scroller */',()=>read('engines/side-scroller/player.js'))
   new Script("'use strict'\n"+code,{filename:dir+'/game.js'})
   if(/<\/script/i.test(code))throw Error(dir+'/game.js 请转义 script 结束标签')
   const assets={}
@@ -59,7 +65,8 @@ export function catalog(){
 
 export function launcher(levels,offline,preview=false,single=false){
   const list=levels.map(({id,title,file,maxKills})=>({id,title,file,maxKills}))
-  const runtime=read('core/session.js')+'\n'+read('core/combat.js')
+  const runtime=read('core/session.js')+'\n'+read('core/combat.js')+'\n'+read('core/skills.js')+'\n'+read('core/turns.js')
+  new Script(runtime.replace('/* session */','{}'),{filename:'shared-runtime.js'})
   const host=read('platform/host.js').replace('/* config */',()=>json({list,preview,single,runtime}))
   const source=[adventure,host,...(offline?levels:[]).map(l=>l.bundle)].join(';\n')
   return read('platform/index.html').replace('/* source */',()=>source)

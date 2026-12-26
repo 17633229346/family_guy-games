@@ -1,0 +1,14 @@
+{
+  "style": "blade",
+  "trait": "剑心",
+  "heavyEnergy": 10,
+  "heal": 0,
+  "counter": "lasso",
+  "jab": {"name": "三段剑斩", "damage": [11, 12, 22]},
+  "punch": {"name": "连刺", "cd": 2.8, "damage": [7, 7, 7, 12], "spacing": 0.133, "reach": 205, "start": 0.056},
+  "kick": {"name": "拔刀斩", "cd": 3.8, "damage": 22, "bonus": 35, "duration": 1.05, "reach": 145, "extra": 103},
+  "step": {"name": "一闪", "cd": 3.2, "damage": 16, "wind": 0.16, "travel": 0.16, "range": 256},
+  "ultimate": {"name": "侬撒宁啊！", "cost": 100, "damage": 145, "reach": 400, "stun": 1.5, "boost": 0.3, "duration": 5, "rise": 0.11, "peak": 0.45, "impact": 0.71, "end": 0.93},
+  "edge": 6,
+  "lasso": {"name": "牛仔捆绑", "damage": 27, "cd": 5, "impact": 0.36, "end": 0.52}
+}

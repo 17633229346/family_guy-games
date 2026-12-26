@@ -242,6 +242,7 @@ function drawFighter(){
   if(p.charge){
     rect(p.x-47,p.y-183,94,13,ink);rect(p.x-44,p.y-180,p.charge*88,7,yellow)
   }
+  drawBladeTrail(p,a)
   if(a){
     move(p.x,p.y-70,0,p.dir,1)
     const r=1-a.left/a.time

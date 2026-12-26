@@ -23,7 +23,7 @@ const level=(()=>{
   }
   return Object.freeze({
     root:document.getElementById('game'),assets:Object.freeze(/* assets */),
-    player,character:fighter,run,
+    player,character:fighter,run,skills:Skills,
     get kills(){return kills},
     boss(...bars){
       if(!bars.length||!bars.every(hp=>Number.isSafeInteger(hp)&&hp>0))throw Error('每条血量须为正整数')

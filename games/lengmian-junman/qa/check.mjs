@@ -250,10 +250,57 @@ try{
   const extra=await farm.evaluate(()=>{
     function check(test,key){if(!test)throw Error(key)}
     function advance(time){for(let j=0;j<Math.round(time*120);j++)step(1/120)}
+    // Keep this boss alive on its first bar throughout the stun measurement.
+    startRabbit()
+    boss.phase='stalk';boss.x=hero.x+150;boss.defense=0
+    hero.energy=99;press('field')
+    check(!hero.act&&hero.energy===99,'ultimate requires 100')
+    hero.energy=100;press('field')
+    check(hero.act.type==='dragon'&&hero.energy===0&&!field,'no old field')
+    blade.tick(.70)
+    check(boss.hp===480&&!boss.stun,'no damage before landing')
+    blade.tick(.011)
+    check(boss.hp===335&&!boss.rage&&boss.stun===1.5,'dragon 145 and stun on surviving rabbit')
+    check(blade.sword.boost===5&&blade.defend(20)===14,'five seconds of defense')
+    tickRabbit(1.49)
+    check(boss.t===0&&boss.stun>0,'boss clock stopped')
+    tickRabbit(.02);tickRabbit(.01)
+    check(boss.t>0,'stun expires')
+    blade.tick(.23);attack();blade.tick(.02)
+    check(boss.hp===321&&hero.energy===0,'boosted sword does not gain energy')
+    blade.tick(4.75)
+    check(blade.sword.boost===0&&blade.defend(20)===20,'boost expires')
+    startCarrot()
+    const source=enemies[0]
+    for(const invalid of [null,{...source},Object.assign(source,{hp:0})]){
+      hero.inv=0;damage(1,1,false,invalid)
+      check(!blade.anger,'reject hazard, foreign and dead sources')
+    }
+    source.hp=70;hero.inv=0;damage(1,1,false,source)
+    check(blade.anger===source,'remember exact attacker')
+    source.hp=0;press('back')
+    check(!blade.anger&&!hero.cd.lasso&&!hero.act,'recheck attacker on F')
+    source.hp=70;hero.inv=0;damage(1,1,false,source)
+    press('back')
+    check(hero.cd.lasso===5&&!blade.anger,'one counter per valid hit')
+    blade.tick(.34);blade.tick(.03)
+    check(source.hp===43,'lash damage')
+    hero.inv=0;damage(1,1,false,source)
+    check(!blade.anger,'no counter on cooldown')
+    startCarrot()
+    hero.hp=70;hero.x=enemies[0].x-72
+    press('punch')
+    for(let i=0;i<59;i++)blade.tick(.008)
+    check(hero.hp===74&&hero.energy===20&&enemies[0].hp===37,'four thrusts, heal and charge')
+    press('kick')
+    check(Math.abs(hero.charge-.35)<.001,'preloaded draw')
+    press('step')
+    check(hero.cd.step&&hero.cd.kick&&hero.act.damage===34,'linked flash')
+    startCarrot()
     check(run.hero==='maigei'&&sword()&&fighter.name==='麦给','maigei selected')
     started=true
     activate('attack');advance(.05)
-    check(hero.act&&hero.act.damage===swordGain[0]&&hero.combo===1,'sword combo starts')
+    check(hero.act&&hero.act.damage===11&&hero.combo===0,'sword combo starts')
     held.clear();release('attack')
     startCarrot();check(quest===1&&enemies.length===3&&enemies[0].type===5&&kills===0,'carrot zone 1')
     enemies.forEach(e=>e.hp=1)
@@ -320,6 +367,7 @@ try{
     check(hero.hp<hpBefore&&carrots===1,'normal basket hit steals a carrot')
     carrots=2;hero.inv=0;hero.stun=0;hero.hp=hero.maxHp;hero.act=null
     activate('step');release('step')
+    check(!hero.inv,'flash has windup');advance(.17)
     check(hero.inv>0,'dodge grants invulnerability')
     const dodgeHp=hero.hp
     swing()
@@ -538,6 +586,7 @@ try{
     startCarrot();startRabbit()
     if(hero.edge)throw Error('boss entry kept sword heart')
     press('step')
+    for(let i=0;i<21;i++)step(1/120)
     if(hero.edge!==1)throw Error('dodge did not ready sword heart')
     hero.inv=0;hero.hp=1;damage(30,1);frame()
   })
@@ -547,7 +596,7 @@ try{
     hero.act=null;hero.chain=0;hero.combo=0
     attack()
     return {edge:hero.edge,damage:hero.act&&hero.act.damage,mode}
-  }),{edge:0,damage:14,mode:'play'})
+  }),{edge:0,damage:11,mode:'play'})
 
   await farm.evaluate(()=>{
     startCarrot();enter(2);frame()
@@ -838,16 +887,17 @@ try{
     const after={hp:bugs[0]?.hp||0,energy:hero.energy,attack:hero.attack,damage:first,left:bugs.length}
     strike(hero.act)
     const again={hp:bugs[0]?.hp||0,energy:hero.energy,left:bugs.length}
-    field=1;hero.energy=0;hero.act=null;hero.chain=0
+    blade.sword.boost=1;hero.energy=0;blade.move=null;blade.chain=0
     bugs=[{x:hero.x+40,y:hero.y,hp:16,flash:0,dir:-1}]
     attack();strike(hero.act)
     return {after,again,fieldEnergy:hero.energy,fieldLeft:bugs.length}
   })
-  assert.equal(bugHit.after.damage,14)
+  assert.equal(bugHit.after.damage,11)
   assert.equal(bugHit.after.attack,1.15)
-  assert.equal(bugHit.after.left,0)
+  assert.equal(bugHit.after.left,1)
+  assert.equal(bugHit.after.hp,3)
   assert.equal(bugHit.after.energy,5)
-  assert.deepEqual(bugHit.again,{hp:0,energy:5,left:0})
+  assert.deepEqual(bugHit.again,{hp:3,energy:5,left:1})
   assert.equal(bugHit.fieldEnergy,0)
   assert.equal(bugHit.fieldLeft,0)
   assert.deepEqual(errors,[]);console.log('Touch, rotation and direct boss launch OK')
