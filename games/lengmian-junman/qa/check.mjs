@@ -271,12 +271,12 @@ try{
     action('kick',12,.3,0,148,40);hero.act.charged=true;strike(hero.act)
     check(guard.prep===0,'charged heavy interrupts guard')
     carrots=3;enter(2)
-    check(feed&&carrots===5&&feed.time===60,'feed starts with minimum carrots')
+    check(feed&&carrots===6&&feed.time===45&&feed.need===5,'feed starts with minimum carrots')
     const bank=feed.bank,hpNow=hero.hp
     feed.time=0;tickFeed(1/120)
     check(mode==='lost'&&feed.phase==='fail','feed timeout fails zone only')
     retryFeed()
-    check(mode==='play'&&carrots===bank&&hero.hp===hpNow&&feed.time===60,'zone 3 retry restores carrots')
+    check(mode==='play'&&carrots===bank&&hero.hp===hpNow&&feed.time===45,'zone 3 retry restores carrots')
     activate('pause');const left=feed.time;advance(1);check(feed.time===left,'pause freezes feed timer')
     activate('accept')
     feed.aim=-.6;feed.power=.8;throwCarrot(feed.aim,feed.power)
@@ -287,7 +287,9 @@ try{
     tickFeed(.05)
     check(feed.phase==='burp','feeding the rabbit fills it')
     advance(2.4)
-    check(feed.done&&ally.mood==='evil','rabbit reveals the grin')
+    check(feed.phase==='blast'&&ally.mood==='evil','rabbit reveals the grin and blasts crates')
+    advance(1.2)
+    check(boss&&boss.kind==='rabbit'&&stage===2&&hero.x<path[2][1],'rabbit boss starts in the feeding yard')
     startRabbit();check(boss.kind==='rabbit'&&boss.hp===boss.max&&!boss.rage,'rabbit boss')
     boss.phase='intro';hero.x=boss.x-80
     action('hit',8,.2,0,160,40);strike(hero.act)
@@ -329,18 +331,14 @@ try{
     check(hero.hp===guardHp&&carrots===guardCarrots,'hit protection keeps the carrot')
     startCarrot();enter(2)
     feed.full=feed.need;feed.phase='burp';feed.burp=0
-    advance(2.4)
-    check(feed.done,'rabbit fed full')
-    held.add('right')
+    const yard=path[2]
     let starts=0,seen=null
-    for(let i=0;i<120*14;i++){
-      if(hero.ground&&hero.x>path[stage][1]-100)press('jump')
+    for(let i=0;i<120*6;i++){
       step(1/120)
       if(boss&&seen!==boss){starts++;seen=boss}
-      if(boss&&hero.ground&&hero.x>=4920)break
+      if(boss)break
     }
-    held.delete('right')
-    check(boss&&starts===1&&hero.x>=4920,'fed rabbit route reaches zone 4')
+    check(boss&&starts===1&&stage===2&&hero.x>=yard[0]&&hero.x<=yard[1],'fed rabbit starts boss in the feeding yard')
     boss.phase='stalk';boss.defense=0;boss.hp=1
     const phaseKills=kills
     hero.x=boss.x-70;hero.dir=1;hero.inv=0
