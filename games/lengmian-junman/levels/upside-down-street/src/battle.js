@@ -64,7 +64,7 @@ function strike(a){
     const d=(e.x-p.x)*p.dir
     if(a.hit.has(e)||d>a.range||d<-(a.area?a.range:32)||e.y<p.y-161||e.y-e.h>p.y+8)continue
     if(!connect(a,e))continue
-    const amount=Math.round(a.damage*p.attack)
+    const amount=Combat.damage(a.damage,p.attack)
     e.hp-=amount;e.flash=.12
     const hard=a.damage>=22
     if(a.hit.size===1)sfx(hard?'heavy':'hit',1+p.combo*.045)

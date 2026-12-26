@@ -23,7 +23,7 @@ function hitBoss(a){
   if(d>a.range+70||d<-(a.area?a.range+70:78)||p.y<arenaY-212)return
   if(!connect(a,b))return
   sfx(a.damage>=22?'heavy':'hit',1+p.combo*.045)
-  const amount=Math.round(a.damage*p.attack*(1-b.defense))
+  const amount=Combat.damage(a.damage,p.attack,b.defense)
   b.hp=max(0,b.hp-amount);b.flash=.115
   shake=a.damage>=22?7:3;freeze=a.damage>=22?.048:.02
   burst(b.x-sign(b.x-p.x)*65,b.y-97,yellow,44)

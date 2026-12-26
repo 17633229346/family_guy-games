@@ -185,7 +185,7 @@ function strike(a){
     const d=(e.x-p.x)*p.dir
     if(a.hit.has(e)||d>a.range||d<-(a.area?a.range:32)||e.y<p.y-161||e.y-e.h>p.y+8)continue
     if(!connect(a,e))continue
-    const amount=Math.round(a.damage*p.attack)
+    const amount=Combat.damage(a.damage,p.attack)
     e.hp-=amount;e.flash=.12
     const hard=a.damage>=22
     if(a.hit.size===1)sfx(hard?'heavy':'hit',1+p.combo*.045)
@@ -533,7 +533,7 @@ function hitBugs(a){
     const d=(bug.x-p.x)*p.dir
     if(a.hit.has(bug)||d>a.range+20||d<-(a.area?a.range:28)||abs(bug.y-p.y)>90)continue
     if(!connect(a,bug))continue
-    bug.hp-=Math.round(a.damage*p.attack)
+    bug.hp-=Combat.damage(a.damage,p.attack)
     stunSurvivor(a,bug)
     bug.flash=.1
     if(bug.hp<=0)burst(bug.x,bug.y-16,'#c47a32',28)
@@ -547,7 +547,7 @@ function hitRabbit(a){
   if(d>a.range+80||d<-(a.area?a.range+80:70)||p.y<b.y-220)return
   if(!connect(a,b))return
   sfx(a.damage>=22?'heavy':'hit',1+p.combo*.045)
-  const amount=Math.round(a.damage*p.attack*(1-b.defense))
+  const amount=Combat.damage(a.damage,p.attack,b.defense)
   b.hp=max(0,b.hp-amount);b.flash=.12
   shake=a.damage>=22?7:3;freeze=a.damage>=22?.048:.02
   burst(b.x,b.y-90,yellow,44)
@@ -1192,7 +1192,7 @@ function controls(){
 function pauseGuide(){
   return [
     sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击'),
-    sword()?'U 连刺每段回 1 血，末刺接 I 拔刀预蓄 35%':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场',
+    sword()?'U 连刺每刺首次命中回 '+kit.punch.healPerThrust+' 血，末刺接 I 拔刀预蓄 35%':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场',
     sword()?'I 蓄力接 O 穿身斩，一闪穿敌接 U 回身追刺':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
     sword()?'一闪后下一剑 +6，受击发怒按 F 牛仔捆绑':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
     sword()?'K 侬撒宁啊！眩晕 1.5 秒，攻防 +30% 持续 5 秒':fighter.trait+' · '+fighter.desc,
