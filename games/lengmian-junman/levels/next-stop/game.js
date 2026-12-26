@@ -68,6 +68,7 @@ function createFoe(kind,x,i){
     state:'walk',left:0,cd:food[kind].elite ? .32 : .45+i*.35,healCD:0,phase:i*2,previous:''
   }
 }
+const slash={name:'侬撒宁啊！',damage:145,reach:400,stun:1.5,boost:.30,rise:.11,peak:.45,impact:.71,end:.93}
 // 麦给专属卡池。每组按普通、黄金、棱彩各五张排列，数字为通关解锁关数。
 const swordCards={
   '普攻':[
@@ -155,7 +156,7 @@ const swordCards={
     ['oFast',3,'瞬步','一闪突进耗时缩短 28%，距离不变。'],
     ['oHeal',1,'穿针引线','一闪命中两个不同目标时，回复 4 点生命。']
   ],
-  '上海色霸气！':[
+  [slash.name]:[
     ['kReach',3,'龙须','大招向前延长 38 距离。'],
     ['kNear',1,'龙爪','落点前方 135 范围内，大招伤害提高 8%。'],
     ['kFar',1,'龙尾','距离超过 215 时，大招伤害提高 10%。'],
@@ -196,7 +197,6 @@ const rarities=['普通','黄金','棱彩']
 const selectedCards=new Set()
 const has=id=>knight&&selectedCards.has(id)
 const sword={boost:0,maxBoost:5,ui:0,ou:0,ji:0,oj:0,ik:0,double:0,turn:1}
-const slash={damage:145,reach:400,stun:1,boost:.30,rise:.11,peak:.45,impact:.71,end:.93}
 function clearLinks(){
   anger=null
   for(const key of swordTimers)if(key!=='boost')sword[key]=0
@@ -1519,7 +1519,7 @@ const touch=navigator.maxTouchPoints>0
 // 手机沿用正式关卡的中心点和触控宽度，桌面保留原来的圆形按键。
 const pads=touch?[
   ['left',86,626,136],['right',222,626,136],
-  ['field',530,638,127,'K',knight?'上海色霸气！':'力场','#ff86b4'],
+  ['field',530,638,127,'K',knight?slash.name:'力场','#ff86b4'],
   ['punch',660,638,127,'U',knight?'连刺':'冲拳','#ffe191'],
   ['kick',790,638,127,'I',knight?'拔刀斩':'蓄踢','#ffc06a'],
   ['step',920,638,127,'O',knight?'一闪':'顺身','#79e9ff'],
@@ -1528,7 +1528,7 @@ const pads=touch?[
 ]:[
   ['left',78,641,53,'A','左','#8caaff'],['right',202,641,53,'D','右','#8caaff'],
   ['jump',335,641,53,'空格','跳跃','#7bddd9'],
-  ['field',651,642,53,'K',knight?'上海色霸气！':'力场',knight?mint:'#c49bff'],
+  ['field',651,642,53,'K',knight?slash.name:'力场',knight?mint:'#c49bff'],
   ['punch',783,641,53,'U',knight?'连刺':'冲拳','#83d9ff'],
   ['kick',912,641,53,'I',knight?'拔刀斩':'蓄踢','#ffa061'],
   ['step',1040,641,53,'O',knight?'一闪':'顺身',mint],
@@ -1827,7 +1827,7 @@ function dragonArt(a,x,y){
   if(boss?.stun&&boss.bar===2)return
   const tx=clamp(x+((d>0?W-x:x)>294?205:-290)*d,boss?.memory?918:482,W-153)
   rect(tx-136,110,272,48,'#092535ed',14,gold,2)
-  label('上海色霸气！',tx,135,26,mint,'center',3)
+  label(slash.name,tx,135,26,mint,'center',3)
 }
 // Glasses anchors in each 256px atlas cell (run, sword strikes, shout).
 const angryEyes={run:[66,66,-.19],8:[108,81,-.16],9:[113,78,-.15],10:[109,70,-.13],14:[98,51,-.24]}
@@ -2563,7 +2563,7 @@ function desktopButtons(){
     }
     const show=key==='field'&&(field||sword.boost) ? Math.ceil(field||sword.boost)+'s' :
       wait&&(key!=='step'||!steps) ? wait.toFixed(1) : name
-    label(show,x,y-10,show.length>5?15:r>60?31:r<50?21:show.length===3?21:24,text)
+    label(show,x,y-10,show.length>=5?17:r>60?31:r<50?21:show.length===3?21:24,text)
     const keyWidth=letter.length>1?48:31
     rect(x-keyWidth/2,y+8,keyWidth,24,disabled?'#323953':ink,6)
     label(letter,x,y+20,16,disabled?'#b9bed5':cream)
@@ -2585,7 +2585,7 @@ function overlay(){
       ['U → I','连刺每段命中回 1 血，末刺接拔刀自带 '+(has('uiPower')?55:35)+'% 蓄力'],
       ['I → O','蓄力按 O 穿身斩，消耗两招冷却'],
       ['O → U','一闪穿过敌人后，按 U 回身追刺'],
-      ['K','上海色霸气！眩晕 1 秒，攻防 +30% 持续 '+(has('kTime')?'5.4':'5')+' 秒'],
+      ['K',slash.name+'眩晕 '+slash.stun+' 秒，攻防 +30% 持续 '+(has('kTime')?'5.4':'5')+' 秒'],
       ['剑心','一闪后下一剑伤害 +'+(has('edge')?8:6)+'，大招增益期间不攒能']
     ]:[
       ['A / D','左右移动，空格或 W 二段跳'],
