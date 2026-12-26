@@ -2225,7 +2225,7 @@ function overlay(){
     label('热量城  ·  已暂停',640,169,35,gold)
     const list=knight?[
       ['F','受击发怒，牛仔捆绑拉回攻击者抽一鞭，冷却 5 秒'],
-      ['U → I','连刺每段命中回 1 血，末刺接拔刀自带 '+(has('uiPower')?55:35)+'% 蓄力'],
+      ['U → I','连刺每刺首次命中回 '+kit.punch.healPerThrust+' 血，末刺接拔刀自带 '+(has('uiPower')?55:35)+'% 蓄力'],
       ['I → O','蓄力按 O 穿身斩，消耗两招冷却'],
       ['O → U','一闪穿过敌人后，按 U 回身追刺'],
       ['K',slash.name+'眩晕 '+slash.stun+' 秒，攻防 +30% 持续 '+(has('kTime')?'5.4':'5')+' 秒'],
