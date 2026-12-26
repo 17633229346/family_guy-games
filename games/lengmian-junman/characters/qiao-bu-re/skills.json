@@ -1,0 +1,13 @@
+{
+  "style": "fist",
+  "trait": "花愈",
+  "heavyEnergy": 10,
+  "heal": 4,
+  "counter": null,
+  "jab": {"name": "普攻", "damage": [8, 8, 10, 12, 25]},
+  "punch": {"name": "冲拳", "cd": 2.8},
+  "kick": {"name": "蓄踢", "cd": 3.8},
+  "step": {"name": "顺身", "cd": 3.2},
+  "ultimate": {"name": "动漫力场", "cost": 100, "duration": 6, "arena": 6, "turns": 4},
+  "turn": {"jab": 12, "punch": 29, "kick": 42, "step": 22, "tooth": 22}
+}

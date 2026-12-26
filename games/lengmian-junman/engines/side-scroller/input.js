@@ -4,6 +4,7 @@ const touch=navigator.maxTouchPoints>0
 const pointers=new Map(),down=new Map()
 let buttons=[]
 function clearInput(){
+  if(sword())cancelCharge()
   pointers.clear();down.clear();held.clear()
 }
 function activate(k){
@@ -53,6 +54,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   const k=pointers.get(e.pointerId)
+  if(sword()&&k==='kick'&&e.type!=='pointerup')cancelCharge()
   if(k){pointers.delete(e.pointerId);release(k)}
 }
 onkeydown=e=>{

@@ -108,7 +108,7 @@
       element('small','专属 · '+f.trait,b)
       element('small',f.desc,b)
     }
-    element('p','J 普攻　U 冲拳　I 蓄踢　O 顺身　K 动漫力场')
+    element('p','J 普攻　U / I / O 主动技能　F 回牙 / 捆绑　K 大招')
     row.firstChild.focus({preventScroll:true})
   }
   function home(){

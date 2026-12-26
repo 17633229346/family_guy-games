@@ -5,6 +5,7 @@ function ribbon(x,y,w,h,bg,edge=ink){
   poly([x+10,y,x+w,y,x+w-10,y+h,x,y+h],bg,edge,4)
 }
 function status(){
+  bladeStatus()
   const p=hero
   move(25,22)
   ribbon(45,4,298,84,ink)
@@ -46,15 +47,14 @@ function status(){
   }
 }
 function skill(key,x,y,w,binding,name,col){
-  if(key==='back'&&run.hero!=='lengmian-junman')name=fighter.trait
   const pressed=held.has(key),cd=hero.cd[key]
-  const off=key==='step'?!hero.steps:cd>0||key==='back'&&!teeth||key==='field'&&(field||hero.energy<100)
+  const off=key==='step'?!hero.steps:cd>0||key==='back'&&!(sword()?blade.anger:teeth)||key==='field'&&(field||hero.energy<100||sword()&&blade.sword.boost)
   hit(x-w/2,y-(touch?64:46),w,touch?128:92,key)
   move(x,y+(pressed?4:0),0,1,touch?1.32:1)
   ribbon(-w/2+3,-29,w-7,70,ink)
   ribbon(-w/2+3,-36,w-7,70,off?'#5b536c':col)
-  const t=key==='field'?field:cd
-  if(key==='field')name=hero.energy===100?'力场就绪':'力场 '+hero.energy+'%'
+  const t=key==='field'?(sword()?blade.sword.boost:field):cd
+  if(key==='field')name=sword()?kit.ultimate.name:hero.energy===100?'力场就绪':'力场 '+hero.energy+'%'
   const desc=off&&t?t.toFixed(1):name
   text(desc,0,touch?0:8,touch?23:21,off?white:ink,0,w-26)
   if(!touch){
@@ -76,16 +76,16 @@ function controls(){
     }
     skill('jump',1197,638,127,'','跳跃',mint)
     skill('attack',1059,638,147,'','普攻',yellow)
-    skill('step',920,638,127,'',sword()?'闪避':'顺身','#79e9ff')
-    skill('kick',790,638,127,'',sword()?'重斩':'蓄踢','#ffc06a')
-    skill('punch',660,638,127,'',sword()?'突刺':'冲拳','#ffe191')
+    skill('step',920,638,127,'',kit.step.name,'#79e9ff')
+    skill('kick',790,638,127,'',kit.kick.name,'#ffc06a')
+    skill('punch',660,638,127,'',kit.punch.name,'#ffe191')
     skill('field',530,638,127,'','力场','#ff86b4')
-    if(teeth||run.hero!=='lengmian-junman')skill('back',400,638,127,'','回牙',mint)
+    if(sword()?blade.anger:teeth)skill('back',400,638,127,'',sword()?'捆绑':'回牙',mint)
   }else{
-    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff']]
-    if(!sword())opts.push(['back','F','回牙',mint])
+    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',kit.punch.name,'#ffdd90'],['kick','I',kit.kick.name,'#ffbf69'],['step','O',kit.step.name,'#85edff']]
+    if(kit.counter)opts.push(['back','F',sword()?'捆绑':'回牙',mint])
     opts.push(['field','K','力场','#ff89ad'])
-    const gap=sword()?140:124,start=sword()?160:144
+    const gap=kit.counter?124:140,start=kit.counter?144:160
     opts.forEach(([key,binding,name,col],i)=>skill(key,start+i*gap,657,123,binding,name,col))
   }
   if(boss)return
@@ -120,9 +120,10 @@ function modal(){
     ]
     if(sword()){
       lines[0]=touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'
-      lines[1]=touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'
-      lines[2]='突刺向前刺出，重斩按住后可以蓄力'
-      lines[3]='闪避后的下一次剑击触发剑心，额外 +6 伤害'
+      lines[1]='U 连刺每段回 1 血，末刺接 I 拔刀预蓄 35%'
+      lines[2]='I 蓄力接 O 穿身斩，一闪穿敌接 U 回身追刺'
+      lines[3]='一闪后下一剑 +6，受击发怒按 F 牛仔捆绑'
+      lines[4]='K 侬撒宁啊！眩晕 1.5 秒，攻防 +30% 持续 5 秒'
     }else if(run.hero!=='lengmian-junman'){
       lines[0]=lines[0].split('　F')[0]
       lines[1]=touch?fighter.desc:'U 冲拳　I 蓄踢　O 顺身　K 力场'

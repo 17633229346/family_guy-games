@@ -135,20 +135,15 @@ function blastCrates(){
 }
 rebuildFloors()
 let cooldown
-const gain=[8,8,10,12,25]
-const swordGain=[14,16,26]
 let boss
 let hero,enemies,shots,fruit,fx,ghosts,stage,mode,clock,elapsed,cam,shake,freeze,field,teeth,started,cleared,kills
 let drops=[],carrots=0,gathered=0,feed=null,ally=null,bugs=[],jars=[],bossTally=0
 const held=new Set()
-function sword(){return run.hero==='maigei'}
-function edgeBonus(){
-  const p=hero
-  if(!p.edge)return 0
-  p.edge=0
-  label(p.x,p.y-168,'剑心',mint)
-  return 6
+const side={
+  floor:()=>path[stage][2],width:6200,air:rabbitAir,adds:()=>bugs,
+  feed(k){if(!feed||feed.done)return false;feedPress(k);return true}
 }
+/* side-scroller */
 function enter(n){
   stage=n
   cleared=false
@@ -182,122 +177,6 @@ function label(x,y,text,color,size=28){
 function burst(x,y,color,r=42){
   fx.push({x,y,color,r,age:0,end:.24})
 }
-function walk(){return +held.has('right')-held.has('left')}
-function action(type,pose,time,travel,range,damage,lift=0,area=false){
-  const p=hero
-  p.act={type,pose,time,left:time,travel,range,damage,lift,area,hit:new Set()}
-  if(type==='hit')sfx('swing',damage>=22?1.15:1.65,.55)
-  else if(type==='upper'||type==='step')sfx('dash',1.4)
-  else sfx('swing',type==='kick'?.78:1.03)
-}
-function attack(){
-  const p=hero
-  if(walk())p.dir=walk()
-  if(sword()){
-    const n=p.chain>0?p.combo:0
-    p.combo=(n+1)%3;p.chain=.62
-    action('hit',[8,9,10][n],n===2?.3:.18,n===2?40:24,n===2?158:132,swordGain[n]+edgeBonus(),n===2?240:0)
-    return
-  }
-  const n=p.chain>0?p.combo:0
-  p.combo=(n+1)%5;p.chain=.62
-  action('hit',[8,9,10,9,10][n],n===4?.32:.19,n===4?46:22,n===4?155:122,gain[n],n===4?280:0)
-}
-function finishCharge(punch){
-  const p=hero,q=p.charge
-  p.charge=0;p.cd.kick=cooldown.kick
-  if(sword()){
-    if(punch){
-      p.cd.punch=cooldown.punch
-      action('blast',12,.34,70,150+q*110,26+Math.round(q*34)+edgeBonus(),360,true)
-      hero.act.charged=true
-      label(p.x,p.y-150,'回旋重斩！',yellow)
-    }else{
-      action('kick',12,.36,120+110*q,148,22+Math.round(q*48)+edgeBonus(),280)
-      hero.act.charged=true
-      label(p.x,p.y-150,'重斩！',yellow)
-    }
-    return
-  }
-  if(punch){
-    p.cd.punch=cooldown.punch
-    action('blast',13,.34,62,140+q*120,24+Math.round(q*36),400,true)
-    hero.act.charged=true
-    label(p.x,p.y-150,'蓄力冲击拳！',yellow)
-  }else{
-    action('kick',12,.34,145+125*q,123,20+Math.round(q*50),310)
-    hero.act.charged=q>=.35
-  }
-}
-function press(k){
-  if(mode!=='play')return
-  const p=hero
-  if(k==='field'&&(field||p.energy<100))return
-  started=true
-  if(feed&&!feed.done)return feedPress(k)
-  if(k==='back'&&teeth){
-    p.x=teeth.x;p.y=teeth.y;p.dir=teeth.dir;p.stun=0;p.inv=.45
-    p.charge=0;p.vy=-440;p.ground=false;teeth=null
-    action('upper',11,.29,32,135,22,685,true);label(p.x,p.y-140,'回牙！',yellow)
-    return
-  }
-  if(p.stun>0)return
-  if(p.charge){
-    if(k==='punch'&&!p.cd.punch)finishCharge(true)
-    return
-  }
-  if(k==='field'){
-    sfx('boom',.72);sfx('spark',.78)
-    if(!Combat.ultimate(p))return
-    field=6;shake=8;label(p.x,p.y-235,'动漫力场！',yellow,37)
-    return
-  }
-  if(k==='kick'&&p.act?.type==='punch'&&!p.cd.kick){
-    p.cd.kick=cooldown.kick;p.vy=230
-    action('air',12,.32,183,141,34,240);label(p.x,p.y-130,'凌空飞踢',yellow)
-    return
-  }
-  // A held basic attack must not lock out skills or platform jumps.
-  if(p.act?.type==='hit'){
-    if(k==='jump'&&p.jumps<2||k==='punch'&&!p.cd.punch||k==='kick'&&p.ground&&!p.cd.kick||k==='step'&&p.steps)p.act=null
-  }
-  if(p.act&&!(k==='punch'&&p.act.type==='upper'))return
-  if(k==='jump'&&p.jumps<2&&p.y>162){
-    sfx('swing',1.9,.6)
-    p.vy=-850;p.jumps++;p.ground=false
-    burst(p.x,p.y-5,'#fff',19)
-  }
-  if(k==='attack')attack()
-  if(k==='punch'&&!p.cd.punch){
-    p.cd.punch=cooldown.punch
-    if(sword()){
-      p.vy=-180;p.ground=false;p.jumps=max(1,p.jumps)
-      action('thrust',11,.4,260,156,28+edgeBonus(),120)
-      label(p.x,p.y-140,'突刺！',yellow)
-    }else{
-      p.vy=-515;p.ground=false;p.jumps=max(1,p.jumps)
-      action('punch',13,.47,224,144,29,435)
-    }
-  }
-  if(k==='kick'&&!p.cd.kick&&p.ground)p.charge=.001
-  if(k==='step'&&p.steps>0){
-    if(walk())p.dir=walk()
-    p.steps--;p.cd.step=cooldown.step;p.inv=.25
-    action('step',sword()?13:13,.21,252,112,22,0,true)
-    if(sword())p.edge=1
-  }
-}
-function damage(d,dir,fall=false){
-  const p=hero
-  if(debug?.invincible||!fall&&(p.inv>0||mode!=='play'))return false
-  sfx('hit',.68)
-  if(!fall&&run.hero==='lengmian-junman')teeth={x:p.x,y:p.y,dir:-dir,life:2}
-  p.hp=max(0,p.hp-d);p.inv=1.12;p.stun=.24;p.knock=dir*420
-  p.vy=-230;p.ground=false;p.act=null;p.charge=p.chain=0
-  shake=8;label(p.x,p.y-122,'−'+d,'#ff6971');burst(p.x,p.y-66,'#ff5335')
-  if(!p.hp){mode='lost';syncSound()}
-  return true
-}
 function strike(a){
   hitBugs(a)
   if(boss)return quest?hitRabbit(a):hitBoss(a)
@@ -314,10 +193,11 @@ function strike(a){
     e.push=dir*(hard?250:69)
     if(a.lift)e.vy=-a.lift*(e.type===4||e.type===9?.4:1)
     if(e.type===9){
-      if(a.charged){e.prep=0;e.stun=.32}
+      if(a.charged){e.prep=0;e.stun=max(e.stun,.32)}
     }else if(!e.prep||e.type<2||e.type===5||e.type===6||hard&&e.type!==4){
-      e.prep=0;e.stun=hard?.27:.105
+      e.prep=0;e.stun=max(e.stun,hard?.27:.105)
     }
+    stunSurvivor(a,e)
     shake=hard?7:3;freeze=hard?.055:.022
     burst(e.x-dir*18,e.y-e.h*.56,hard?yellow:'#fff',hard?65:38)
     label(e.x+Math.random()*36-18,e.y-e.h-26,String(amount),hard?yellow:'#fff',hard?38:27)
@@ -360,12 +240,12 @@ function enemyTick(dt){
         const d=Math.round(e.power*(e.buff?1.5:1))
         if(e.type===1||e.type===6){
           const angle=Math.atan2(p.y-61-(e.y-50),dx)
-          shots.push({x:e.x,y:e.y-50,vx:cos(angle)*375,vy:sin(angle)*375,d,carrot:e.type===6})
+          shots.push({source:e,x:e.x,y:e.y-50,vx:cos(angle)*375,vy:sin(angle)*375,d,carrot:e.type===6})
         }else{
           if(e.type===4||e.type===5||e.type===9)e.x=clamp(e.x+e.dir*min(dist,148),road[0]+50,road[1]-50)
           const range=e.type===4||e.type===9?115:e.reach
           if((p.x-e.x)*e.dir>=-32&&abs(p.x-e.x)<range&&p.y>e.y-(e.type===2||e.type===8?64:110)&&p.y<e.y+106){
-            const hurt=damage(d,e.dir)
+            const hurt=damage(d,e.dir,false,e)
             if(hurt&&e.type===5&&carrots>0){carrots--;gathered=carrots;label(p.x,p.y-150,'胡萝卜被抢走了！',yellow)}
           }
           if(e.type===2||e.type===8){shake=6;burst(e.x+e.dir*100,e.y-9,'#ff8b35',72)}
@@ -386,7 +266,7 @@ function enemyTick(dt){
   }
   for(const s of shots){
     s.x+=s.vx*dt;s.y+=s.vy*dt
-    if(abs(s.x-p.x)<36&&abs(s.y-p.y+62)<58){damage(s.d,sign(s.vx));s.used=true}
+    if(abs(s.x-p.x)<36&&abs(s.y-p.y+62)<58){damage(s.d,sign(s.vx),false,s.source);s.used=true}
   }
   shots=shots.filter(s=>!s.used&&s.y<740&&abs(s.x-p.x)<1050)
 }
@@ -401,40 +281,17 @@ function step(dt){
   for(const f of fx)f.age+=dt
   fx=fx.filter(f=>f.age<f.end)
   ghosts=ghosts.filter(g=>clock-g.t<.17)
-  if(teeth&&(teeth.life-=dt)<=0)teeth=null
-  for(const k in p.cd)p.cd[k]=max(0,p.cd[k]-dt)
-  if(!p.cd.step)p.steps=2
-  p.stun=max(0,p.stun-dt);p.inv=max(0,p.inv-dt);p.chain-=dt
-  const dir=walk(),speed=field?2:1,prevY=p.y
-  p.move=false
-  if(p.stun)p.x+=p.knock*dt
-  else if(feed&&!feed.done){
-    if(feed.phase==='play'&&dir){p.dir=dir;p.x+=dir*220*dt;p.move=true}
-  }else{
-    if(!p.act&&!p.charge&&held.has('attack'))attack()
-    if(p.act){
-      const a=p.act,delta=min(a.left,dt*speed)
-      if(a.type==='hit'&&dir)p.x+=dir*dt*105*speed
-      if(a.travel>100&&clock-(ghosts.at(-1)?.t||0)>.032)ghosts.push({x:p.x,y:p.y,t:clock,pose:a.pose,dir:p.dir})
-      p.x+=p.dir*a.travel*delta/a.time
-      a.left-=delta
-      if(a.left<a.time*.87)strike(a)
-      if(a.left<=0)p.act=null
-    }else{
-      if(dir)p.dir=dir
-      if(p.charge){
-        p.charge=min(1,p.charge+dt)
-        p.x+=p.dir*(80+350*p.charge)*dt*speed;p.move=true
-        if(!held.has('kick'))finishCharge(false)
-      }else{
-        p.x+=dir*(p.haste?460:365)*dt*speed;p.move=!!dir
-      }
-    }
-  }
+  const prevY=p.y
+  if(feed&&!feed.done){
+    const dir=walk()
+    p.move=feed.phase==='play'&&!!dir
+    if(p.move){p.dir=dir;p.x+=dir*220*dt}
+  }else stepSkills(dt)
   const [a,b,y]=path[stage]
   const goal=quest?path[path.length-1][1]:5550
   p.x=clamp(p.x,boss?(quest?rabbitYard()[0]+45:arenaLeft+45):a+32,boss&&quest?rabbitYard()[1]-44:cleared&&(!feed||feed.done)?goal:b-44)
-  p.vy+=1860*dt;p.y+=p.vy*dt;p.ground=false
+  if(p.act?.type!=='dragon'){p.vy+=1860*dt;p.y+=p.vy*dt}
+  p.ground=false
   for(const [x,top,w] of floors){
     if(boss&&!quest&&top!==arenaY)continue
     if(boss&&quest&&top!==rabbitYard()[2])continue
@@ -489,27 +346,6 @@ function step(dt){
   cam+=(clamp(p.x-450,path[0][0],span)-cam)*(1-Math.exp(-dt*8))
 }
 
-function connect(a,target){
-  const before=hero.energy
-  if(!Combat.hit(hero,a,target,field))return false
-  if(before<100&&hero.energy===100){
-    sfx('spark')
-    label(hero.x,hero.y-184,'力场就绪！',yellow)
-  }
-  return true
-}
-function defeated(){
-  if(Combat.reward(hero,++kills))label(hero.x,hero.y-198,'升级！Lv.'+hero.level,mint)
-}
-function gainEnergy(hard){
-  if(field||hero.energy===100)return
-  hero.energy=min(100,hero.energy+(hard?(run.hero==='xiao-cheng-xu'?15:10):5))
-  if(hero.energy===100){
-    sfx('spark')
-    label(hero.x,hero.y-184,'力场就绪！',yellow)
-  }
-}
-
 const farm=[
   [0,1480,554,[[760,400,240]],[[5,640],[5,980],[6,860,400]]],
   [1660,3280,540,[[1780,372,250],[2460,360,240]],[[8,2140],[7,2480],[9,2920]]],
@@ -540,6 +376,7 @@ function startCarrot(){
   fruit=[]
   hero={...Combat.player(),edge:0};cooldown=Combat.cooldown(hero)
   Object.assign(hero,{x:180,y:554,dir:1,vy:0,ground:true,jumps:0,move:false,act:null,inv:0,stun:0,combo:0,chain:0,steps:2,charge:0,edge:0,cd:{punch:0,kick:0,step:0}})
+  resetSkills()
   enter(0)
   label(360,340,'胡萝卜营救',yellow,36)
 }
@@ -551,6 +388,9 @@ function tickFarm(dt){
   if(stage<2&&p.ground&&p.x>=path[stage+1][0])enter(stage+1)
 }
 function startFeed(){
+  cancelCharge()
+  hero.act=null
+  if(sword()){blade.move=null;blade.clearLinks()}
   const bank=clamp(carrots,CARROT_MIN,CARROT_MAX)
   carrots=bank
   cratesUp=true;crateBits=[];rebuildFloors()
@@ -679,6 +519,7 @@ function startRabbit(again=false){
   held.clear()
   Object.assign(hero,{x:keepX,y:floor,dir:1,vy:0,move:false,ground:true,jumps:0,act:null,charge:0,stun:0,inv:0,chain:0,steps:2,edge:0,cd:{punch:0,kick:0,step:0}})
   if(again){hero.hp=hero.maxHp;hero.energy=0}
+  resetSkills()
   boss={x:bossX,y:floor,dir:-1,hp:480,max:480,phase:'intro',t:0,rage:false,flash:0,speed:1,rate:1,defense:.15,kind:'rabbit'}
   ally=null
 }
@@ -693,6 +534,7 @@ function hitBugs(a){
     if(a.hit.has(bug)||d>a.range+20||d<-(a.area?a.range:28)||abs(bug.y-p.y)>90)continue
     if(!connect(a,bug))continue
     bug.hp-=Math.round(a.damage*p.attack)
+    stunSurvivor(a,bug)
     bug.flash=.1
     if(bug.hp<=0)burst(bug.x,bug.y-16,'#c47a32',28)
   }
@@ -703,15 +545,14 @@ function hitRabbit(a){
   if(!b||rabbitAir()||b.hp<=0||a.hit.has(b))return
   const d=(b.x-p.x)*p.dir
   if(d>a.range+80||d<-(a.area?a.range+80:70)||p.y<b.y-220)return
-  a.hit.add(b)
+  if(!connect(a,b))return
   sfx(a.damage>=22?'heavy':'hit',1+p.combo*.045)
   const amount=Math.round(a.damage*p.attack*(1-b.defense))
   b.hp=max(0,b.hp-amount);b.flash=.12
-  gainEnergy(a.damage>=22)
   shake=a.damage>=22?7:3;freeze=a.damage>=22?.048:.02
   burst(b.x,b.y-90,yellow,44)
   label(b.x,b.y-210,String(amount),b.rage?yellow:white,32)
-  if(b.hp>0)return
+  if(b.hp>0){stunSurvivor(a,b);return}
   if(!b.rage){
     b.hp=b.max;b.rage=true;b.rate=1.35;b.speed=1.3;b.defense=0
     b.phase='reveal';b.t=0;shake=9
@@ -728,6 +569,7 @@ function hitRabbit(a){
 function tickRabbit(dt){
   const b=boss,p=hero
   if(!b)return
+  if(b.stun>0){b.stun=max(0,b.stun-dt);return}
   b.t+=dt
   b.flash=max(0,b.flash-dt)
   if(b.phase==='defeated'){
@@ -752,7 +594,7 @@ function tickRabbit(dt){
   }
   if(b.phase==='carrot'&&b.t>.4){
     const tx=p.x,ty=p.y-60,dx=tx-b.x,dy=ty-(b.y-90),len=Math.hypot(dx,dy)||1
-    shots.push({x:b.x,y:b.y-90,vx:dx/len*340,vy:dy/len*340,d:10,carrot:true})
+    shots.push({source:b,x:b.x,y:b.y-90,vx:dx/len*340,vy:dy/len*340,d:10,carrot:true})
     b.phase='recover';b.t=0
   }
   if(b.phase==='leap'){
@@ -761,8 +603,8 @@ function tickRabbit(dt){
       b.y=rabbitYard()[2]
       if(b.t<.5){
         shake=8
-        if(abs(p.x-b.x)<120&&p.y>b.y-80)damage(14,sign(p.x-b.x))
         b.phase='recover'
+        if(abs(p.x-b.x)<120&&p.y>b.y-80)damage(14,sign(p.x-b.x),false,b)
       }
     }
   }
@@ -779,14 +621,15 @@ function tickRabbit(dt){
   }
   jars=jars.filter(j=>!j.land)
   for(const bug of bugs){
+    if(bug.stun>0){bug.stun=max(0,bug.stun-dt);continue}
     bug.flash=max(0,bug.flash-dt)
     bug.dir=sign(p.x-bug.x)
     bug.x+=bug.dir*70*dt*b.speed
-    if(abs(bug.x-p.x)<28&&abs(bug.y-p.y)<40)damage(7,bug.dir)
+    if(abs(bug.x-p.x)<28&&abs(bug.y-p.y)<40)damage(7,bug.dir,false,bug)
   }
   for(const s of shots){
     s.x+=s.vx*dt;s.y+=s.vy*dt
-    if(abs(s.x-p.x)<34&&abs(s.y-p.y+60)<54){damage(s.d,sign(s.vx));s.used=true}
+    if(abs(s.x-p.x)<34&&abs(s.y-p.y+60)<54){damage(s.d,sign(s.vx),false,s.source);s.used=true}
   }
   const left=rabbitYard()[0]-80,right=rabbitYard()[1]+80
   shots=shots.filter(s=>!s.used&&s.y<760&&s.x>left&&s.x<right)
@@ -1185,6 +1028,7 @@ function drawFighter(){
   if(p.charge){
     rect(p.x-47,p.y-183,94,13,ink);rect(p.x-44,p.y-180,p.charge*88,7,yellow)
   }
+  drawBladeTrail(p,a)
   if(a){
     move(p.x,p.y-70,0,p.dir,1)
     const r=1-a.left/a.time
@@ -1230,6 +1074,7 @@ function ribbon(x,y,w,h,bg,edge=ink){
   poly([x+10,y,x+w,y,x+w-10,y+h,x,y+h],bg,edge,4)
 }
 function status(){
+  bladeStatus()
   const p=hero
   move(25,22)
   ribbon(45,4,298,84,ink)
@@ -1289,13 +1134,13 @@ function status(){
 }
 function skill(key,x,y,w,binding,name,col){
   const pressed=held.has(key),cd=hero.cd[key]
-  const off=key==='step'?!hero.steps:cd>0||key==='back'&&!teeth||key==='field'&&(field||hero.energy<100)
+  const off=key==='step'?!hero.steps:cd>0||key==='back'&&!(sword()?blade.anger:teeth)||key==='field'&&(field||hero.energy<100||sword()&&blade.sword.boost)
   hit(x-w/2,y-(touch?64:46),w,touch?128:92,key)
   move(x,y+(pressed?4:0),0,1,touch?1.32:1)
   ribbon(-w/2+3,-29,w-7,70,ink)
   ribbon(-w/2+3,-36,w-7,70,off?'#5b536c':col)
-  const t=key==='field'?field:cd
-  if(key==='field')name=hero.energy===100?'力场就绪':'力场 '+hero.energy+'%'
+  const t=key==='field'?(sword()?blade.sword.boost:field):cd
+  if(key==='field')name=sword()?kit.ultimate.name:hero.energy===100?'力场就绪':'力场 '+hero.energy+'%'
   const desc=off&&t?t.toFixed(1):name
   text(desc,0,touch?0:8,touch?23:21,off?white:ink,0,w-26)
   if(!touch){
@@ -1317,16 +1162,16 @@ function controls(){
     }
     skill('jump',1197,638,127,'','跳跃',mint)
     skill('attack',1059,638,147,'','普攻',yellow)
-    skill('step',920,638,127,'',sword()?'闪避':'顺身','#79e9ff')
-    skill('kick',790,638,127,'',sword()?'重斩':'蓄踢','#ffc06a')
-    skill('punch',660,638,127,'',sword()?'突刺':'冲拳','#ffe191')
+    skill('step',920,638,127,'',kit.step.name,'#79e9ff')
+    skill('kick',790,638,127,'',kit.kick.name,'#ffc06a')
+    skill('punch',660,638,127,'',kit.punch.name,'#ffe191')
     skill('field',530,638,127,'','力场','#ff86b4')
-    if(teeth)skill('back',400,638,127,'','回牙',mint)
+    if(sword()?blade.anger:teeth)skill('back',400,638,127,'',sword()?'捆绑':'回牙',mint)
   }else{
-    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',sword()?'突刺':'冲拳','#ffdd90'],['kick','I',sword()?'重斩':'蓄踢','#ffbf69'],['step','O',sword()?'闪避':'顺身','#85edff']]
-    if(!sword())opts.push(['back','F','回牙',mint])
+    const opts=[['left','A','←',white],['right','D','→',white],['jump','空格','跳跃',white],['attack','J','普攻',yellow],['punch','U',kit.punch.name,'#ffdd90'],['kick','I',kit.kick.name,'#ffbf69'],['step','O',kit.step.name,'#85edff']]
+    if(kit.counter)opts.push(['back','F',sword()?'捆绑':'回牙',mint])
     opts.push(['field','K','力场','#ff89ad'])
-    const gap=sword()?140:124,start=sword()?160:144
+    const gap=kit.counter?124:140,start=kit.counter?144:160
     opts.forEach(([key,binding,name,col],i)=>skill(key,start+i*gap,657,123,binding,name,col))
   }
   if(boss)return
@@ -1346,11 +1191,11 @@ function controls(){
 }
 function pauseGuide(){
   return [
-    sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击　F 回牙'),
-    sword()?(touch?'闪避后的下一次剑击触发剑心，额外造成 6 点伤害':'U 突刺　I 蓄力重斩　O 持剑闪避　K 动漫力场'):(touch?'被击退时点回牙，瞬移回原地打出上勾拳':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场'),
-    sword()?'突刺向前刺出，重斩按住后可以蓄力':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
-    sword()?'闪避后的下一次剑击触发剑心，额外 +6 伤害':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
-    '命中攒能，轻击 +5，重击 +10，满 100 可开力场',
+    sword()?(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连斩':'A / D 移动　空格二段跳　按住 J 三段剑斩'):(touch?'左侧移动，点两次跳跃可二段跳，按住普攻连击':'A / D 移动　空格二段跳　按住 J 连击'),
+    sword()?'U 连刺每段回 1 血，末刺接 I 拔刀预蓄 35%':'U 冲拳　I 蓄踢　O 顺身两段　K 动漫力场',
+    sword()?'I 蓄力接 O 穿身斩，一闪穿敌接 U 回身追刺':'冲拳起跳 → 接蓄踢，打出凌空飞踢',
+    sword()?'一闪后下一剑 +6，受击发怒按 F 牛仔捆绑':'按住蓄踢加速 → 按冲拳，打出范围冲击波',
+    sword()?'K 侬撒宁啊！眩晕 1.5 秒，攻防 +30% 持续 5 秒':fighter.trait+' · '+fighter.desc,
     boss&&quest?'跳砸时离开落点，跳过胡萝卜，及时清理蟑螂。':boss?'躲过俯冲，落地反击。跳过激光或绕到背后。':'优先打倒摇旗手，可以解除敌人的攻击加成'
   ]
 }
@@ -1391,7 +1236,7 @@ function frame(){
 function clearInput(){
   pointers.clear();down.clear();held.clear()
   if(feed){feed.charge=false;feed.drag=null}
-  if(hero)hero.charge=0
+  cancelCharge()
 }
 function activate(k){
   if(!k)return
@@ -1477,7 +1322,7 @@ function endPointer(e){
     else{
       held.delete(k)
       if(k==='attack'&&feed)feed.charge=false
-      if(k==='kick'&&hero.charge&&mode==='play')hero.charge=0
+      if(k==='kick'&&hero.charge&&mode==='play')cancelCharge()
     }
   }
 }
@@ -1506,7 +1351,7 @@ function loop(now){
   requestAnimationFrame(loop)
 }
 startCarrot()
-for(const name of ['hero','enemies','boss','feed','mode','kills','carrots','quest','stage','path','ally','drops','bugs','field','held','pointers','assets','run','fighter','sword','swordGain','fx','canvas','started','shots','soundCtx','ambient','muted','buttons','startCarrot','startRabbit','enter','tickFeed','retryFeed','throwCarrot','enemyTick','damage','strike','action','attack','press','step','frame','activate','release','unlockSound','tickRabbit','soundBank','syncSound','connect','pauseGuide','touch']){
+for(const name of ['hero','enemies','boss','feed','mode','kills','carrots','quest','stage','path','ally','drops','bugs','field','held','pointers','assets','run','fighter','sword','blade','clock','cratesUp','crateBits','floors','fx','canvas','started','shots','soundCtx','ambient','muted','buttons','startCarrot','startRabbit','enter','tickFeed','retryFeed','throwCarrot','enemyTick','damage','strike','action','attack','press','step','frame','activate','release','unlockSound','tickRabbit','soundBank','syncSound','connect','pauseGuide','touch']){
   Object.defineProperty(window,name,{configurable:true,get:()=>eval(name),set:value=>{eval(name+'=value')}})
 }
 Promise.all(assets).then(()=>{
