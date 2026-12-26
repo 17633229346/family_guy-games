@@ -172,7 +172,7 @@ function probe(retry=false){
   if(knight){
     sword.boost=5
     spray();near(p.hp,86);near(sticky,2)
-    check(anger===source,'valid retaliation')
+    check(skills.anger===source,'valid retaliation')
     sword.boost=0
     advance(80)
   }
@@ -180,7 +180,7 @@ function probe(retry=false){
   spray();near(sticky,2)
   advance(30)
   me.x=300;me.dx=0
-  action('step')
+  skills.press('step')
   advance(18)
   const hp=p.hp
   spray()

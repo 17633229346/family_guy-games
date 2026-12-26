@@ -16,8 +16,8 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 const rand=(a,b)=>a+Math.random()*(b-a)
 const sign=n=>n<0?-1:1
 const {player:p,character,run:{hero}}=level
-const knight=hero==='maigei', counter=hero==='lengmian-junman'
-const fieldDuration=hero==='lengmian-junman'?4:6
+const knight=kit.style==='blade', counter=kit.counter==='tooth'
+const fieldDuration=kit.ultimate.arena
 const face=({maigei:'maigei','lengmian-junman':'hero','qiao-bu-re':'qiao','xiao-cheng-xu':'xiao'})[hero]
 const art={}
 function loadArt(id){
@@ -53,10 +53,7 @@ const waves=[
 const totalFoes=waves.reduce((n,w)=>n+w.group.length,0)
 let wave=0, foes=[], shots=[], hazards=[], effects=[], elapsed=0, time=0, scene=0
 let ready=false, started=false, paused=false, ended=false, between=0, oilIn=0
-let field=0, shake=0, flash=0, stop=0, tooth=null, chargedSword=false
-let anger=null
-if(knight)p.cd.lasso=0
-let move=null, charge=null, combo=0, chain=0, steps=2, running=false, muted=false, audio
+let shake=0,flash=0,stop=0,muted=false,audio
 const me={x:208,z:0,vz:0,dx:0,dir:1,stun:0,immune:0,jumps:0}
 const bindings={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',
   KeyJ:'jab',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyF:knight?'lasso':'tooth',KeyK:'field',Escape:'pause',KeyP:'pause',KeyM:'mute',KeyL:'exit'}
@@ -71,7 +68,7 @@ function createFoe(kind,x,i){
     state:'walk',left:0,cd:food[kind].elite ? .32 : .45+i*.35,healCD:0,phase:i*2,previous:''
   }
 }
-const slash={name:'侬撒宁啊！',damage:145,reach:400,stun:1.5,boost:.30,rise:.11,peak:.45,impact:.71,end:.93}
+const slash=kit.ultimate
 // 麦给专属卡池。每组按普通、黄金、棱彩各五张排列，数字为通关解锁关数。
 const swordCards={
   '普攻':[
@@ -199,365 +196,16 @@ const rarities=['普通','黄金','棱彩']
 // 试装只保留在本关的实例中，正式冒险不写入额外强化。
 const selectedCards=new Set()
 const has=id=>knight&&selectedCards.has(id)
-const sword={boost:0,maxBoost:5,ui:0,ou:0,ji:0,oj:0,ik:0,double:0,turn:1}
-function clearLinks(){
-  anger=null
-  for(const key of swordTimers)if(key!=='boost')sword[key]=0
-  if(has('edgeStart'))chargedSword=true
-}
-const swordTimers=['boost','ui','ou','ji','oj','ik','double']
-function reduceCD(slot,seconds){
-  p.cd[slot]=Math.max(0,p.cd[slot]-seconds)
-}
-function restore(n){
-  const amount=Math.min(n,p.maxHp-p.hp)
-  if(amount>0){
-    p.hp+=amount
-    pop(me.x,floor-me.z-173,'+'+amount,mint)
-  }
-}
-function swordDamage(a,e){
-  const d=(e.x-me.x)*a.dir,dist=Math.abs(d),low=e.hp/(e.kind==='boss'?bossHealth[e.bar-1]:e.max)
-  let bonus=0,flat=0
-  if(a.swordBonus){
-    if(has('edgeBoss')&&e.elite)flat+=4
-    if(has('edgeU')&&a.type==='thrust'&&a.index===1)bonus+=.16
-    if(has('edgeCut')&&a.type==='draw')bonus+=.12
-    if(has('edgeDragon')&&a.type==='dragon')bonus+=.12
-  }
-  if(a.type==='jab'){
-    if(has('open')&&combo===0)bonus+=.12
-    if(has('second')&&combo===1)bonus+=.12
-    if(has('closeJ')&&dist<=95)bonus+=.1
-    if(has('highJ')&&a.air)bonus+=.12
-    if(has('lastJ')&&low<.3)bonus+=.18
-    if(combo===2){
-      if(has('finish'))bonus+=.15
-      if(has('jElite')&&e.elite)bonus+=.22
-    }
-  }else if(a.type==='thrust'){
-    if(has('uOpener')&&a.index===1)flat+=2
-    if(has('uClose')&&dist<=100)bonus+=.12
-    if(has('uElite')&&e.elite)bonus+=.12
-    if(has('uFar')&&dist>138)bonus+=.22
-    if(a.index===a.count){
-      if(has('uEnd'))bonus+=.25
-      if(has('uMark')&&a.marks.get(e)===3)flat+=8
-      if(has('ouEnd')&&a.follow)flat+=7
-    }
-  }else if(a.type==='draw'){
-    if(has('iQuick')&&a.power<.5)bonus+=.12
-    if(has('iFull')&&a.power===1)bonus+=.12
-    if(has('iRing')&&dist>160)bonus+=.18
-    if(has('iBack')&&d<0)bonus+=.24
-    if(has('iFinish')&&low<.35)bonus+=.22
-  }else if(a.type==='flash'){
-    if(has('oDmg'))bonus+=.1
-    if(has('oLast')&&!steps)bonus+=.2
-    if(has('oElite')&&e.elite)bonus+=.18
-    if(has('oDouble')&&a.double)bonus+=.25
-    if(has('ioPower')&&a.power===1)bonus+=.16
-  }else if(a.type==='dragon'){
-    if(d<0)return a.base*.4
-    if(has('kNear')&&dist<=135)bonus+=.08
-    if(has('kFar')&&dist>215)bonus+=.1
-    if(has('kElite')&&e.elite)bonus+=.12
-    if(has('ikPower')&&a.linked)bonus+=.16
-  }
-  return (a.base+flat)*(1+bonus)*(sword.boost&&a.type!=='dragon'?1+slash.boost:1)
-}
-function swordHit(a,e){
-  const first=a.attack.hit.size===1
-  if(first&&a.swordBonus){
-    chargedSword=false
-    if(has('edgeBack'))reduceCD('step',.32)
-    if(has('edgeHeal'))restore(3)
-    if(has('edgeCdr')){reduceCD('punch',.35);reduceCD('kick',.35)}
-  }
-  if(a.type==='jab'&&combo===2){
-    sword.ji=1.5
-    if(first&&has('jStep'))reduceCD('step',.22)
-    if(!e.hp&&has('jKill')&&!a.healed){a.healed=true;restore(4)}
-  }
-  if(a.type==='thrust'){
-    if(first)restore(1)
-    if(a.index<=3)a.marks.set(e,(a.marks.get(e)||0)+1)
-    if(a.index===a.count){
-      sword.ui=1.05+(has('uiTime') ? .5:0)
-      if(first&&has('uI'))reduceCD('kick',.42)
-      if(!e.hp&&has('uHeal')&&!a.healed){a.healed=true;restore(5)}
-    }
-  }
-  if(a.type==='draw'&&first){
-    if(a.power===1)sword.ik=2
-    if(has('uiCdr')&&a.follow)reduceCD('punch',.8)
-  }
-  if(a.type==='flash'){
-    if(first){
-      sword.oj=1.2
-      if(has('oU'))reduceCD('punch',.4)
-      if(has('ioHeart')&&a.power!==null)reduceCD('kick',.9)
-    }
-    if(a.attack.hit.size===2){
-      if(has('oGroup'))reduceCD('step',.85)
-      if(has('oHeal'))restore(4)
-    }
-    if(!e.hp&&has('oKill')&&!a.refund){a.refund=true;reduceCD('step',1)}
-  }
-}
-function defendSword(damage){
-  // Apply the temporary defense separately from card reductions and round just once.
-  if(sword.boost)damage*=1-slash.boost
-  let resist=0
-  if(has('edgeTide')&&chargedSword)resist+=.15
-  if(has('kArmor')&&sword.boost)resist+=.18
-  if(has('uGuard')&&move?.type==='thrust')resist+=.25
-  if(has('iGuard')&&charge)resist+=.25
-  if(has('oArmor')&&move?.type==='flash'&&move.t<move.wind)resist+=.35
-  return Math.max(1,Math.round(damage*(1-resist)))
-}
-function blade(a,damage){
-  a.swordBonus=chargedSword&&a.type!=='flash'
-  a.base=damage+(a.swordBonus?(has('edge')?8:6):0)
-  a.attack=level.attack(a.base)
-  a.heavy=damage>=22
-}
-function swordMove(type,life,reach,damage,data={}){
-  chain=0
-  me.dx=0
-  move={type,dir:me.dir,t:0,life,reach,...data}
-  if(damage)blade(move,damage)
-}
-function beginThrust(){
-  if(p.cd.punch||charge)return
-  const follow=sword.ou>0
-  if(follow)me.dir=sword.turn
-  else if(axis())me.dir=axis()
-  sword.ou=0
-  const count=has('uCount')?5:4
-  const spacing=(.133-(has('uFast') ? .012:0))*(follow&&has('ouFast') ? .82:1)
-  const reach=205+(has('uReach')?24:0)+(chargedSword&&has('edgeSpear')?42:0)+
-    (sword.boost&&has('kDrill')?56:0)+(follow&&has('ouReach')?34:0)
-  p.cd.punch=Combat.cooldown(p).punch*(has('uCdr')?2.6/2.8:1)
-  swordMove('thrust',.217+(count-1)*spacing,reach,0,{marks:new Map(),follow,index:0,count,spacing})
-  if(follow)pop(me.x,300,'回身追刺',mint)
-}
-function beginDraw(){
-  if(p.cd.kick||charge)return
-  if(axis())me.dir=axis()
-  const follow=sword.ui>0
-  const preload=follow?(has('uiPower') ? .55:.35):sword.ji&&has('jiCast') ? .25:0
-  const duration=1.05*(has('iCast') ? .9:1)*(chargedSword&&has('edgeCast') ? .84:1)*
-    (sword.boost&&has('kDraw') ? .75:1)
-  charge={time:duration*(preload+(has('iStart') ? .08:0)),duration,follow}
-  move=null
-  sword.ui=sword.ji=0
-  if(follow)pop(me.x,300,'借势拔刀',mint)
-  sound(170,600,.22,'triangle')
-}
-function commitDraw(){
-  const c=charge
-  charge=null
-  p.cd.kick=Combat.cooldown(p).kick*(has('iCdr')?3.55/3.8:1)
-  return Math.min(1,c.time/c.duration)
-}
-function drawRadius(power,follow){
-  return 145+103*power+(has('iReach')?22:0)+(chargedSword&&has('edgeI')?28:0)+
-    (power===1&&has('iWide')?62:0)+(follow&&has('uiReach')?26:0)
-}
-function releaseDraw(){
-  const follow=charge.follow,power=commitDraw()
-  const radius=drawRadius(power,follow)
-  swordMove('draw',.345,radius,Math.round(22+35*power),{power,follow})
-}
-function flashCooldown(){
-  return Combat.cooldown(p).step*(knight&&has('oCdr')?3/3.2:1)
-}
-function beginFlash(){
-  if(!steps)return
-  if(axis())me.dir=axis()
-  const power=charge?commitDraw():null
-  const linked=power!==null
-  sword.ou=0
-  steps--
-  if(!p.cd.step)p.cd.step=flashCooldown()
-  const wind=.16-(has('oWind') ? .045:0)-(linked&&has('ioTime') ? .05:0)
-  const travel=has('oFast') ? .115:.16
-  const range=256+(has('oReach')?38:0)+(linked&&has('ioReach')?58:0)
-  swordMove('flash',wind+travel+.108,66+(has('oEdge')?24:0),linked?Math.round(25+26*power):16,
-    {wind,travel,range,power,from:me.x,double:sword.double>0})
-  if(linked)pop(me.x,300,'穿身斩',mint)
-  sound(295,567,wind,'triangle')
-}
-function beginDragon(){
-  if(axis())me.dir=axis()
-  let distance=118+(has('kJump')?45:0)
-  for(const e of foes){
-    const delta=(e.x-me.x)*me.dir
-    if(delta>=0)distance=Math.min(distance,Math.max(0,delta-92))
-  }
-  charge=null
-  me.stun=me.vz=0
-  me.immune=Math.max(me.immune,slash.impact+.03)
-  swordMove('dragon',slash.end,slash.reach+(has('kReach')?38:0),slash.damage,
-    {distance,fromZ:me.z,peak:Math.max(189,me.z+54),linked:sword.ik>0})
-  burst(me.x,floor-me.z-40,mint,14)
-  sound(151,1190,slash.peak,'triangle',.12)
-}
-function swordContact(a){
-  for(const e of foes){
-    const d=(e.x-me.x)*a.dir
-    const extra=e.kind==='boss'&&e.bar===2?92:e.elite?34:0
-    if(a.type==='draw'){
-      if(Math.hypot(d,e.z+e.h/2-me.z-82)>a.reach+extra)continue
-    }else{
-      const rear=a.type==='thrust'&&a.index===a.count&&has('uFan')?150:
-        a.type==='dragon'?(has('kBack')?126:0):24
-      if(d< -rear||d>a.reach+extra||me.z>e.z+e.h+12||e.z>me.z+(a.type==='dragon'?300:148))continue
-    }
-    hit(e,a)
-    if(!move||!foes.length)break
-  }
-}
-function updateDragon(a,dt){
-  const t=a.t
-  const progress=t=>clamp((t-slash.rise)/(slash.impact-slash.rise),0,1)
-  me.x=clamp(me.x+(progress(t)-progress(t-dt))*a.distance*a.dir+me.dx*dt,53,W-53)
-  me.dx*=Math.exp(-8*dt)
-  if(t<slash.peak){
-    const up=clamp((t-slash.rise)/(slash.peak-slash.rise),0,1)
-    me.z=a.peak-(a.peak-a.fromZ)*(1-up)**2
-  }else if(t<slash.impact){
-    me.z=a.peak*(1-((t-slash.peak)/(slash.impact-slash.peak))**2)
-  }else if(!a.landed){
-    a.landed=true
-    me.z=me.vz=me.jumps=0
-    swordContact(a)
-    const hits=a.attack.hit.size
-    sword.maxBoost=5+(has('kTime') ? .4:0)
-    sword.boost=sword.maxBoost
-    if(has('kStep'))reduceCD('step',.75)
-    if(has('kHeart'))chargedSword=true
-    if(has('kCycle')&&hits){reduceCD('punch',1);reduceCD('kick',1)}
-    if(has('kHeal'))restore(Math.min(3,hits)*3)
-    const center=me.x+a.dir*a.reach/2
-    burst(center,floor-20,mint,31)
-    ripple(center,floor-34,gold,a.reach/2)
-    quake(10)
-    sound(218,32,.36,'sawtooth',.08)
-  }
-}
-// One counter per hit. Keep the actual attacker even when a projectile arrives later.
-function beginLasso(){
-  const target=anger
-  p.cd.lasso=5
-  anger=charge=null
-  if(target.caught){
-    releaseFood()
-    state(boss,'recover',.39)
-  }
-  const distance=target===boss&&boss.bar===2?166:100
-  me.dir=sign(target.x-me.x)
-  if(me.x+me.dir*distance<55||me.x+me.dir*distance>W-55)me.dir*=-1
-  me.stun=me.dx=0
-  me.immune=Math.max(me.immune,.52)
-  if(target===boss)boss.stun=Math.max(boss.stun,.52)
-  else stagger(target,.52)
-  target.dx=target.vz=0
-  swordMove('lasso',.52,0,0,{target,from:target.x,height:target.z,to:me.x+me.dir*distance,
-    base:27,heavy:true,attack:level.attack(27)})
-  sound(210,740,.19,'triangle')
-}
-function updateLasso(a){
-  const e=a.target
-  if(a.t<.36){
-    const u=clamp((a.t-.1)/.23,0,1)
-    e.x=a.to+(a.from-a.to)*(1-u)**2
-    e.z=a.height*(1-u)
-  }else if(!a.cracked){
-    a.cracked=true
-    hit(e,a)
-    pop(e.x,floor-e.h-10,'啪！',gold)
-    sound(1320,55,.09,'sawtooth',.1)
-  }
-}
-function updateSword(a,dt){
-  a.t+=dt
-  if(a.type==='lasso'){lift(me,dt);updateLasso(a)}
-  else if(a.type==='dragon')updateDragon(a,dt)
-  else{
-    lift(me,dt)
-    if(a.type==='thrust'){
-      if(a.index<a.count&&a.t>=.056+a.index*a.spacing){
-        a.index++
-        const last=a.index===a.count
-        const gap=foes.some(e=>(e.x-me.x)*a.dir>=0&&(e.x-me.x)*a.dir<82)
-        if(!gap)me.x=clamp(me.x+a.dir*(has('uFoot')?84:48)/a.count,53,W-53)
-        blade(a,last?12:a.index===4?6:7)
-        swordContact(a)
-        const z=floor-me.z-73-[0,15,-14,7,0][a.index-1]
-        effect('stab',me.x,z,last?gold:mint,.15,{dir:a.dir,reach:a.reach})
-        sound(439+a.index*44,115,.09,'triangle')
-      }
-    }else if(a.type==='draw'&&!a.cut&&a.t>.08){
-      a.cut=true
-      swordContact(a)
-      const n=a.attack.hit.size
-      if(n>=2&&has('iGroup'))reduceCD('kick',1)
-      if(!n&&has('iMiss'))reduceCD('kick',1.2)
-      effect('circle',me.x,floor-me.z-82,a.power===1?gold:mint,.315,{radius:a.reach})
-      sound(762,101,.23,'triangle',.1)
-    }else if(a.type==='flash'&&a.t>=a.wind){
-      if(!a.released){
-        a.released=true
-        a.from=me.x
-        me.immune=Math.max(me.immune,a.travel+.11+(has('oSafe') ? .09:0))
-        chargedSword=true
-        sword.double=2
-        sound(868,121,.17,'triangle')
-      }
-      if(!a.crossed){
-        const u=clamp((a.t-a.wind)/a.travel,0,1)
-        me.x=clamp(a.from+a.dir*a.range*u,53,W-53)
-        swordContact(a)
-        if(u===1){
-          a.crossed=true
-          if([...a.attack.hit].some(e=>(me.x-e.x)*a.dir>0)){
-            sword.ou=1.18+(has('ouTime') ? .5:0)
-            sword.turn=-a.dir
-          }
-        }
-      }
-    }
-  }
-  if(move===a&&a.t>=a.life)move=null
-}
-function swordAction(key){
-  if(move?.type==='dragon'||move?.type==='lasso')return
-  if(key==='lasso'&&anger)return beginLasso()
-  if(key==='field'){
-    if(!sword.boost&&level.ultimate())beginDragon()
-    return
-  }
-  if(me.stun>0)return
-  if(move&&move.type!=='jab'){
-    const link=(key==='kick'&&move.type==='thrust'&&sword.ui)||
-      (key==='punch'&&move.type==='flash'&&move.crossed&&sword.ou)
-    if(!link)return
-  }
-  if(key==='step')beginFlash()
-  else if(key==='punch')beginThrust()
-  else if(key==='kick')beginDraw()
-  else if(key==='jab'&&!move&&!charge)normal()
-  else if(key==='jump'&&!charge&&me.jumps<2){
-    me.jumps++
-    me.vz=730
-    burst(me.x,floor-me.z,cream,5)
-    sound(234,534,.13)
-  }
-}
-
-
+const skills=level.skills.realtime({
+  level,me,axis,held,has,lift,hit,stagger,alive,floor,width:W,
+  walkSpeed:()=>walkPenalty?368*(1-walkPenalty):undefined,
+  get foes(){return foes},get boss(){return boss},get interrupted(){return film||boss?.hp===0},
+  maxHealth:e=>e===boss?bossHealth[e.bar-1]:e.max,
+  releaseCaught(){releaseFood();state(boss,'recover',.39)},
+  events:{pop,burst,effect,sound,ripple,quake,field:()=>flash=.38},
+  colors:{mint,gold,cream}
+})
+const {sword,clearLinks,drawRadius,flashCooldown}=skills
 const cardGroups=Object.keys(swordCards)
 let book=false,groupIndex=0,gradeIndex=0
 function bookCards(){
@@ -567,7 +215,7 @@ function toggleBook(){
   if(!knight||started||paused||ended||!ready)return
   resetInputs()
   book=!book
-  if(!book)chargedSword=has('edgeStart')
+  if(!book)skills.chargedSword=has('edgeStart')
 }
 function equip(index){
   const id=bookCards()[index][0]
@@ -645,8 +293,8 @@ function spawn(index){
   foes=waves[wave].group.map(([kind,x],i)=>createFoe(kind,x,i))
   if(index){
     Object.assign(me,{x:165,z:0,vz:0,dx:0,dir:1,jumps:0,stun:0,immune:.45})
-    tooth=charge=move=null
-    chain=0
+    skills.tooth=skills.charge=skills.move=null
+    skills.chain=0
     const bonus=Math.min(12,p.maxHp-p.hp)
     p.hp+=bonus
     if(bonus)pop(me.x,floor-175,'+'+bonus,mint)
@@ -705,22 +353,21 @@ function lift(a,dt){
 }
 function hurt(damage,dir,source,pullTo){
   if(me.immune>0||debug?.invincible||p.hp<=0)return false
-  if(counter)tooth={x:me.x,z:me.z,dir:-dir,life:2}
-  if(knight)damage=defendSword(damage)
+  skills.remember(dir)
+  damage=skills.defend(damage)
   p.hp=Math.max(0,p.hp-damage)
-  if(knight&&!p.cd.lasso&&p.hp&&source?.hp&&foes.includes(source)){
-    anger=source
+  if(skills.provoke(source)){
     pop(me.x,floor-me.z-220,'发怒！',red)
   }
   me.dx=dir*445
   if(pullTo!==undefined)me.dx=clamp((pullTo-me.x)*8,-2900,2900)
   me.immune=.78
   me.stun=.24
-  if(has('iBrace')&&charge&&!charge.braced){
-    charge.braced=true
+  if(has('iBrace')&&skills.charge&&!skills.charge.braced){
+    skills.charge.braced=true
     pop(me.x,floor-me.z-224,'定海针',mint)
-  }else move=charge=null
-  chain=0
+  }else skills.move=skills.charge=null
+  skills.chain=0
   flash=.29
   quake(6)
   burst(me.x,floor-me.z-93,red)
@@ -759,9 +406,7 @@ function knockOut(e){
 }
 function hit(e,a){
   const before=e.hp, oldBar=e.bar, oldLevel=p.level, hp=p.hp
-  if(knight)a.attack.damage=swordDamage(a,e)
-  if(!level.hit(a.attack,e,field>0||sword.boost>0||a.type==='dragon'))return
-  if(knight)swordHit(a,e)
+  if(!skills.connect(a,e))return
   const x=e.x-a.dir*24, y=floor-e.z-e.h*.55
   pop(x,y-46,oldBar!==e.bar?before:before-e.hp,a.heavy?gold:cream)
   burst(x,y,a.heavy?gold:mint,a.heavy?14:7)
@@ -791,151 +436,6 @@ function hit(e,a){
   }
 }
 
-// Every swing, including a dash through a group, owns a single Combat hit set.
-function strike(type,damage,life,reach,speed,pose,options={}){
-  move={type,dir:me.dir,life,t:0,reach,speed,pose,heavy:damage>=22,...options}
-  if(knight)blade(move,damage)
-  else move.attack=level.attack(damage)
-  if(type==='step')me.immune=Math.max(me.immune,.32)
-  sound(type==='step'?615:295,79,.12,'triangle')
-}
-function aim(){
-  const near=alive().sort((a,b)=>Math.abs(me.x-a.x)-Math.abs(me.x-b.x))[0]
-  if(axis())me.dir=axis()
-  else if(near)me.dir=sign(near.x-me.x)
-}
-function normal(){
-  aim()
-  const damage=knight?[11,12,22]:[8,8,10,12,25]
-  combo=chain>0?(combo+1)%damage.length:0
-  if(sword.oj&&has('ojEnd')){combo=2;sword.oj=0}
-  chain=has('chain') ? .99:.64
-  const last=combo===damage.length-1
-  const air=me.z>0
-  const reach=knight ? 151+(has('longJ')?18:0)+(last&&has('jReach')?44:0)+
-    (has('highJ')&&air?30:0)+(has('edgeJ')&&chargedSword?32:0)+(sword.boost&&has('kJab')?42:0) : 130
-  strike('jab',damage[combo],last ? .35 : has('swiftJ') ? .192:.218,reach,last?145:has('hop')?150:94,
-    knight?8+combo:[8,9,10,8,12][combo],{air,rear:last&&has('backJ')?128:47})
-}
-function finishCharge(blast){
-  const power=Math.min(1,charge.time/1.05)
-  charge=null
-  p.cd.kick=Combat.cooldown(p).kick
-  if(blast)p.cd.punch=Combat.cooldown(p).punch
-  strike(blast?'blast':'kick',Math.round((blast?33:24)+power*36),.38,
-    blast?237:166,blast?120:535,blast?13:12,{radial:blast})
-  if(blast){
-    ripple(me.x,floor-me.z-66,gold,237)
-    quake(6)
-  }
-}
-function action(key){
-  if(knight)return swordAction(key)
-  if(key==='field'&&!field&&level.ultimate()){
-    field=fieldDuration
-    flash=.38
-    sound(92,812,.48,'triangle',.16)
-    ripple(me.x,floor-me.z-84,mint,405)
-    pop(me.x,floor-me.z-190,'动漫力场',mint)
-    return
-  }
-  if(key==='tooth'&&tooth){
-    Object.assign(me,{x:tooth.x,z:tooth.z,dir:tooth.dir,vz:364,dx:0,immune:.45,stun:0})
-    tooth=charge=null
-    strike('counter',27,.32,146,72,11,{radial:true,launch:true})
-    return
-  }
-  if(me.stun>0)return
-  if(key==='jump'&&me.jumps<2&&move?.type!=='step'){
-    me.jumps++
-    me.vz=730
-    burst(me.x,floor-me.z,cream,5)
-    sound(234,534,.13)
-  }
-  if(key==='step'&&steps&&move?.type!=='step'){
-    steps--
-    if(!p.cd.step)p.cd.step=Combat.cooldown(p).step
-    if(axis())me.dir=axis()
-    charge=null
-    me.dx=0
-    strike('step',16,.185,74,1430,6,{radial:true})
-    return
-  }
-  if(key==='punch'&&!p.cd.punch){
-    if(charge)return finishCharge(true)
-    aim()
-    p.cd.punch=Combat.cooldown(p).punch
-    me.vz=483
-    me.jumps=Math.max(1,me.jumps)
-    strike('punch',28,.41,148,443,11,{launch:true})
-    return
-  }
-  if(key==='kick'&&!p.cd.kick&&!charge){
-    if(move?.type==='punch'&&move.attack.hit.size&&me.z>0){
-      p.cd.kick=Combat.cooldown(p).kick
-      me.vz=40
-      strike('kick',38,.39,171,535,12)
-    }else if(move?.type!=='punch'){
-      aim()
-      move=null
-      charge={time:0}
-    }
-  }
-  if(key==='jab'&&!move&&!charge)normal()
-}
-function updateHero(dt){
-  for(const key of Object.keys(p.cd))p.cd[key]=Math.max(0,p.cd[key]-dt)
-  if(!p.cd.step&&steps<2){
-    steps++
-    if(steps<2)p.cd.step=flashCooldown()
-  }
-  if(tooth&&(tooth.life-=dt)<=0)tooth=null
-  me.immune=Math.max(0,me.immune-dt)
-  me.stun=Math.max(0,me.stun-dt)
-  chain-=dt
-  running=false
-  if(knight){
-    for(const key of swordTimers)sword[key]=sword[key]>dt+1e-9?sword[key]-dt:0
-    if(move&&move.type!=='jab')return updateSword(move,dt)
-    if(charge){
-      charge.time+=dt
-      if(charge.time+1e-9>=charge.duration)charge.time=charge.duration
-      if(axis())me.dir=axis()
-      if(has('iWalk'))me.x+=axis()*90*dt
-      lift(me,dt)
-      return
-    }
-  }
-  const dir=axis()
-  if(!me.stun&&!move&&!charge&&held('jab'))normal()
-  if(charge){
-    charge.time+=dt
-    if(dir)me.dir=dir
-    me.x+=me.dir*(130+Math.min(1,charge.time)*255)*dt
-    running=true
-  }else if(!move&&!me.stun&&dir){
-    running=true
-    me.dir=dir
-    me.x+=dir*368*(1-walkPenalty)*dt*(chargedSword&&has('edgeFoot')?1.08:1)
-  }
-  if(move){
-    const close=move.type==='jab'&&foes.some(e=>Math.abs(e.x-me.x)<93&&(e.x-me.x)*move.dir>0)
-    if(!close)me.x+=(move.speed*move.dir+(move.type==='jab'?dir*190:0))*dt
-  }
-  lift(me,dt)
-  if(!move)return
-  const a=move
-  a.t+=dt
-  for(const e of foes){
-    const distance=(e.x-me.x)*a.dir,extra=e===boss&&boss.bar===2?99:e.elite?32:0
-    if(a.t<a.life*.77&&distance<=a.reach+extra&&distance>=-(a.radial?a.reach+extra:(a.rear||47)+extra)
-        &&me.z<e.z+e.h+12&&e.z<me.z+155)hit(e,a)
-    if(film||boss?.hp===0)return
-  }
-  if(a.t>=a.life)move=null
-}
-
-
 // 碳水酵母 · Only the second health bar is a kill. Eaten summons do not grant XP.
 const bossHealth=[820,1420]
 const oilHealPerSecond=30
@@ -955,12 +455,12 @@ function startBoss(){
   hazards=[]
   shots=[]
   oilIn=rand(4,6)
-  tooth=charge=move=null
+  skills.tooth=skills.charge=skills.move=null
   Object.assign(me,{x:185,z:0,vz:0,dx:0,dir:1,jumps:0,stun:0,immune:.5})
   const gain=Math.min(38,p.maxHp-p.hp)
   p.hp+=gain
   if(gain)pop(me.x,floor-180,'+'+gain,mint)
-  chain=0
+  skills.chain=0
 }
 function summon(kind,x){
   // Leave room for the boss in the host's 1000-kill ceiling, even in endless fights.
@@ -990,7 +490,7 @@ function shockwave(){
     a.dx=sign(a.x-b.x)*2460
     a.vz=396
     if(a===me){
-      if(move?.type!=='dragon')move=charge=null
+      if(skills.move?.type!=='dragon')skills.move=skills.charge=null
       me.stun=.24
     }else stagger(a,.67)
   }
@@ -1006,7 +506,7 @@ function onBossHit(oldBar,stun){
       radius:rand(249,618),height:rand(65,118),delay:i/35
     }))}
     resetInputs()
-    move=tooth=anger=null
+    skills.move=skills.tooth=skills.anger=null
     shots=[]
     hazards=[]
     return
@@ -1129,7 +629,7 @@ function updateCook(b,dt){
   if(b.callIn<=0&&snacks.length<3){
     b.spawnX=clamp(b.x+(b.x>640?-1:1)*rand(178,324),94,W-94)
     state(b,'summon',.49)
-  }else if(b.biteIn<=0&&b.hp<bossHealth[0]&&snacks.length&&move?.type!=='lasso'){
+  }else if(b.biteIn<=0&&b.hp<bossHealth[0]&&snacks.length&&skills.move?.type!=='lasso'){
     b.food=snacks[Math.floor(rand(0,snacks.length))]
     b.food.caught=true
     b.grabX=b.food.x
@@ -1521,17 +1021,18 @@ function update(dt){
     return
   }
   elapsed+=dt
-  field=field>dt+1e-9?field-dt:0
-  const slow=field ? .2 : 1
-  // Only weight walking on the final partial frame. Skill timing stays intact.
+  skills.field=skills.field>dt+1e-9?skills.field-dt:0
+  const slow=skills.field ? .2 : 1
+  // Only walking is sticky. Keep skill timing, field speed and knockback intact.
+  // Weight only the last partial frame, without splitting the skill simulation.
   walkPenalty=sticky>0&&dt>0?tea.slow*Math.min(1,sticky/dt):0
-  updateHero(dt*(field?2:1))
+  skills.tick(dt*(skills.field?2:1))
   sticky=sticky>dt+1e-9?sticky-dt:0
   if(film)return
   if(foes.some(e=>!e.hp))foes=alive()
   for(const e of foes)updateFoe(e,dt*(e===boss&&e.state==='discard'?1:slow))
   if(foes.some(e=>e.eaten))foes=foes.filter(e=>!e.eaten)
-  if(anger&&!foes.includes(anger))anger=null
+  if(skills.anger&&!foes.includes(skills.anger))skills.anger=null
   // Keep silhouettes readable, even when several enemies close in on the same side.
   for(let i=0;i<foes.length;i++)for(let j=i+1;j<foes.length;j++){
     const a=foes[i],b=foes[j]
@@ -1550,7 +1051,7 @@ function update(dt){
     sticky=0
     shots=[]
     between=1.65
-    charge=move=null
+    skills.charge=skills.move=null
     sound(352,881,.32,'triangle')
   }
 }
@@ -1560,18 +1061,18 @@ const touch=navigator.maxTouchPoints>0
 const pads=touch?[
   ['left',86,626,136],['right',222,626,136],
   ['field',530,638,127,'K',knight?slash.name:'力场','#ff86b4'],
-  ['punch',660,638,127,'U',knight?'连刺':'冲拳','#ffe191'],
-  ['kick',790,638,127,'I',knight?'拔刀斩':'蓄踢','#ffc06a'],
-  ['step',920,638,127,'O',knight?'一闪':'顺身','#79e9ff'],
+  ['punch',660,638,127,'U',kit.punch.name,'#ffe191'],
+  ['kick',790,638,127,'I',kit.kick.name,'#ffc06a'],
+  ['step',920,638,127,'O',kit.step.name,'#79e9ff'],
   ['jab',1059,638,147,'J','普攻',gold],
   ['jump',1197,638,127,'空格','跳跃',mint]
 ]:[
   ['left',78,641,53,'A','左','#8caaff'],['right',202,641,53,'D','右','#8caaff'],
   ['jump',335,641,53,'空格','跳跃','#7bddd9'],
   ['field',651,642,53,'K',knight?slash.name:'力场',knight?mint:'#c49bff'],
-  ['punch',783,641,53,'U',knight?'连刺':'冲拳','#83d9ff'],
-  ['kick',912,641,53,'I',knight?'拔刀斩':'蓄踢','#ffa061'],
-  ['step',1040,641,53,'O',knight?'一闪':'顺身',mint],
+  ['punch',783,641,53,'U',kit.punch.name,'#83d9ff'],
+  ['kick',912,641,53,'I',kit.kick.name,'#ffa061'],
+  ['step',1040,641,53,'O',kit.step.name,mint],
   ['jab',1190,628,69,'J',knight?'剑斩':'连击',gold]
 ]
 if(knight)pads.push(['book',...(touch?[400,638,127]:[491,641,53]),'H','海克斯','#dac6ff'])
@@ -1579,8 +1080,8 @@ if(counter)pads.push(['tooth',...(touch?[400,638,127]:[501,643,45]),'F','回牙'
 const topKeys=touch?[['mute',416,55,39],['pause',1220,55,41]]:[['mute',1153,51,30],['pause',1230,51,30]]
 function resetInputs(){
   inputs.clear()
-  charge=null
-  running=false
+  skills.charge=null
+  skills.running=false
 }
 function pause(on){
   paused=on
@@ -1602,19 +1103,18 @@ function press(id,key){
     if(['left','right','jab'].includes(key))inputs.set(id,key)
     return
   }
-  if((key==='lasso'&&!anger)||(key==='tooth'&&!tooth)||(key==='field'&&p.energy<100))return
+  if((key==='lasso'&&!skills.anger)||(key==='tooth'&&!skills.tooth)||(key==='field'&&p.energy<100))return
   if(held(key)){inputs.set(id,key);return}
   inputs.set(id,key)
   started=true
-  action(key)
+  skills.press(key)
 }
 function release(id,cancel=false){
   const key=inputs.get(id)
   inputs.delete(id)
-  if(key==='kick'&&!held('kick')&&charge){
-    if(cancel)charge=null
-    else if(knight)releaseDraw()
-    else finishCharge(false)
+  if(key==='kick'&&!held('kick')&&skills.charge){
+    if(cancel)skills.charge=null
+    else skills.release()
   }
 }
 function point(ev){
@@ -1625,13 +1125,13 @@ function point(ev){
 // The follow-up prompt uses the same inputs as the skill buttons, including hold/release for I.
 function comboPrompt(){
   if(!knight||!started||film||between)return
-  if(anger)return ['lasso','F 牛仔捆绑',1]
+  if(skills.anger)return ['lasso','F 牛仔捆绑',1]
   if(me.stun)return
-  if(charge&&steps)return ['step','O 穿身斩',Math.min(1,charge.time/charge.duration)]
-  if(move&&move.type!=='jab'&&move.type!=='thrust'&&!(move.type==='flash'&&move.crossed))return
-  if(sword.ou&&!p.cd.punch&&move?.type!=='thrust')
+  if(skills.charge&&skills.steps)return ['step','O 穿身斩',Math.min(1,skills.charge.time/skills.charge.duration)]
+  if(skills.move&&skills.move.type!=='jab'&&skills.move.type!=='thrust'&&!(skills.move.type==='flash'&&skills.move.crossed))return
+  if(sword.ou&&!p.cd.punch&&skills.move?.type!=='thrust')
     return ['punch','U 回身追刺',sword.ou/(has('ouTime')?1.68:1.18)]
-  if(sword.ui&&!p.cd.kick&&move?.type!=='flash')
+  if(sword.ui&&!p.cd.kick&&skills.move?.type!=='flash')
     return ['kick','I 借势拔刀',sword.ui/(has('uiTime')?1.55:1.05)]
 }
 function padAt(ev){
@@ -1735,8 +1235,8 @@ function back(){
   const height=art.city.height*1486/art.city.width
   ctx.drawImage(art.city,-scene,0,1486,height)
   rect(-12,-12,W+24,546,gradient(0,510,[[0,'#070f38bc'],[.26,'#12123318'],[.61,'#16114216'],[.84,'#10133193'],[1,'#071731ba']]))
-  if(field)rect(-12,-12,W+24,547,'#2d146f77')
-  if(move?.type==='dragon')rect(-12,-12,W+24,547,'#031b37ab')
+  if(skills.field)rect(-12,-12,W+24,547,'#2d146f77')
+  if(skills.move?.type==='dragon')rect(-12,-12,W+24,547,'#031b37ab')
   // Slow wisps of embers along the river.
   for(let i=0;i<30;i++){
     const phase=i*275.66+time
@@ -1956,10 +1456,10 @@ function drawLasso(a,x,y){
   ctx.restore()
 }
 function swordArt(){
-  const x=me.x,y=floor-me.z,a=move
+  const x=me.x,y=floor-me.z,a=skills.move
   if(a?.type==='lasso')return drawLasso(a,x,y)
   if(a?.type==='dragon'){dragonArt(a,x,y);return}
-  const pose=charge?0:a.type==='draw'?(a.cut?2:0):a.type==='flash'?(a.released?1:0):
+  const pose=skills.charge?0:a.type==='draw'?(a.cut?2:0):a.type==='flash'?(a.released?1:0):
     (a.index&&a.t-.056-(a.index-1)*a.spacing<.094?1:0)
   if(a?.type==='flash'&&a.released){
     for(let i=0;i<5;i++){
@@ -1971,9 +1471,9 @@ function swordArt(){
     weapon('maigei-skills',swordFrames[0],a.from,y,me.dir)
     ctx.restore()
   }
-  if(charge){
-    const u=Math.min(1,charge.time/charge.duration)
-    const radius=drawRadius(u,charge.follow),color=u===1?gold:mint
+  if(skills.charge){
+    const u=Math.min(1,skills.charge.time/skills.charge.duration)
+    const radius=drawRadius(u,skills.charge.follow),color=u===1?gold:mint
     oval(x,y-82,radius,radius,color+'15',color,3)
     oval(x,y-4,radius,14,color+'33',color,2)
     rect(x-56,y-172,112,13,ink,6)
@@ -1982,7 +1482,7 @@ function swordArt(){
     ctx.shadowBlur=22*u
   }
   weapon('maigei-skills',swordFrames[pose],x,y,me.dir)
-  if(!pose)label('✦',x-14*me.dir,y-63,charge?24+14*Math.sin(time*16):26,gold)
+  if(!pose)label('✦',x-14*me.dir,y-63,skills.charge?24+14*Math.sin(time*16):26,gold)
 }
 function bladeEffect(f,ratio){
   if(f.kind==='stab'){
@@ -2010,59 +1510,59 @@ function bladeEffect(f,ratio){
 
 function drawHero(){
   const {x,z,dir}=me,y=floor-z
-  if(anger){
-    const d=sign(anger.x-x)
+  if(skills.anger){
+    const d=sign(skills.anger.x-x)
     for(let i=-2;i<=2;i++){
       const u=(time*1.9+i*.23+1)%1
       const sx=x+i*22,sy=y-14-150*u
       path([sx-5,sy,sx+4,sy,sx-d*12,sy-32*(1-u)],i%2?red:gold)
     }
-    if(!charge&&!move&&!running&&!z){
+    if(!skills.charge&&!skills.move&&!skills.running&&!z){
       angryPose(x+Math.sin(time*59)*1.6,y,d,14)
       return
     }
   }
-  if(knight&&(charge||move&&move.type!=='jab')){
+  if(knight&&(skills.charge||skills.move&&skills.move.type!=='jab')){
     ctx.save()
     swordArt()
     ctx.restore()
     return
   }
-  const pose=me.stun?14:move?move.pose:z>0?(knight?5:3):running?4+Math.floor(time*12)%4:1
-  const power=charge?Math.min(charge.time/1.05,1):0
-  if(tooth){
-    const tx=tooth.x, ty=floor-tooth.z-125+Math.sin(time*7)*5
+  const pose=me.stun?14:skills.move?skills.move.pose:z>0?(knight?5:3):skills.running?4+Math.floor(time*12)%4:1
+  const power=skills.charge?Math.min(skills.charge.time/1.05,1):0
+  if(skills.tooth){
+    const tx=skills.tooth.x, ty=floor-skills.tooth.z-125+Math.sin(time*7)*5
     oval(tx,ty,28,28,'#ffcb413a',gold,3)
     rect(tx-18,ty-9,36,20,cream,[4,4,12,12],ink,3)
     path([tx,ty-8,tx,ty+8],'',ink,2)
   }
   ctx.save()
-  if(move?.type==='step'||field&&running){
+  if(skills.move?.type==='step'||skills.field&&skills.running){
     for(let i=3;i>0;i--){
       ctx.globalAlpha=.1*(4-i)
       fighterFrame(pose,x-i*28*dir,y,dir,0)
     }
   }
   ctx.globalAlpha=me.immune>0&&Math.sin(time*36)>0 ? .62 : 1
-  ctx.shadowBlur=power===1||field||sword.boost?23:5
-  ctx.shadowColor=power===1?gold:field||sword.boost?mint:'#ffdbae'
-  if(anger)angryPose(x,y,dir,pose)
+  ctx.shadowBlur=power===1||skills.field||sword.boost?23:5
+  ctx.shadowColor=power===1?gold:skills.field||sword.boost?mint:'#ffdbae'
+  if(skills.anger)angryPose(x,y,dir,pose)
   else fighterFrame(pose,x,y,dir,pose===1?Math.sin(time*4)*2:0)
   ctx.restore()
   if(power){
     rect(x-48,y-193,96,12,ink,5)
     rect(x-45,y-190,90*power,6,gold,3)
   }
-  if(move&&move.type!=='step'){
-    const progress=move.t/move.life
+  if(skills.move&&skills.move.type!=='step'){
+    const progress=skills.move.t/skills.move.life
     ctx.save()
     ctx.translate(x,y-85)
-    ctx.scale(move.dir,1)
+    ctx.scale(skills.move.dir,1)
     ctx.globalAlpha=1-progress
     for(let n=0;n<2;n++){
       ctx.beginPath()
       const start=-1+progress*1.1+n*.25
-      ctx.arc(34,0,move.reach*.65-n*12,start,start+1.16)
+      ctx.arc(34,0,skills.move.reach*.65-n*12,start,start+1.16)
       paint('',n?cream:knight?'#9beaff':gold,n?3:7)
     }
     ctx.restore()
@@ -2562,7 +2062,7 @@ function hud(){
   rect(124,54,231*p.hp/p.maxHp,20,mint,6)
   label(p.hp+' / '+p.maxHp,239,64,15,cream,'center',3)
   rect(124,81,231,10,'#3c3850',5)
-  if(p.energy||field)rect(124,81,231*(field?field/fieldDuration:p.energy/100),10,field?'#bc93ff':gold,5)
+  if(p.energy||skills.field)rect(124,81,231*(skills.field?skills.field/fieldDuration:p.energy/100),10,skills.field?'#bc93ff':gold,5)
   for(let i=1;i<5;i++)rect(124+231*i/5,81,2,10,ink)
   if(boss)bossHud()
   else{
@@ -2597,7 +2097,7 @@ function hud(){
     }
   }
   if(sticky>0){
-    const y=(field||tooth||anger||chargedSword||p.cd.lasso?151:111)+(sword.boost?48:0)
+    const y=(skills.field||skills.tooth||skills.anger||skills.chargedSword||p.cd.lasso?151:111)+(sword.boost?48:0)
     rect(34,y,215,40,'#27172aee',11,tea.color,2)
     pearl(52,y+17,9)
     label('移速 −'+Math.round(tea.slow*100)+'%   '+(Math.ceil(sticky*10-1e-9)/10).toFixed(1)+'s',151,y+17,20,tea.color)
@@ -2613,11 +2113,11 @@ function hud(){
     rect(211,y,167,33,'#161836f0',10)
     label('捆绑冷却 '+p.cd.lasso.toFixed(1)+'s',294,y+16,18,cream)
   }
-  if(field||chargedSword||tooth||anger){
-    const effect=anger?'发怒！  F 捆绑':field?'动漫力场  '+field.toFixed(1)+' s':chargedSword?'剑心  +'+(has('edge')?8:6):'回牙  '+tooth.life.toFixed(1)+' s'
+  if(skills.field||skills.chargedSword||skills.tooth||skills.anger){
+    const effect=skills.anger?'发怒！  F 捆绑':skills.field?'动漫力场  '+skills.field.toFixed(1)+' s':skills.chargedSword?'剑心  +'+(has('edge')?8:6):'回牙  '+skills.tooth.life.toFixed(1)+' s'
     const top=sword.boost?159:111
     rect(34,top,173,33,'#161836f0',10)
-    label(effect,121,top+16,18,anger?'#ff856e':field?'#daaaff':gold)
+    label(effect,121,top+16,18,skills.anger?'#ff856e':skills.field?'#daaaff':gold)
   }
 }
 function touchButton([key,x,y,w,,name,color]){
@@ -2631,11 +2131,11 @@ function touchButton([key,x,y,w,,name,color]){
     ctx.restore()
     return
   }
-  if(key==='tooth'&&!tooth)return
+  if(key==='tooth'&&!skills.tooth)return
   const prompt=key==='book'&&started?comboPrompt():null
   if(key==='book'&&started&&!prompt)return
-  const wait=key==='field'?field||sword.boost:key==='step'&&steps?0:p.cd[key]
-  const off=wait>0||key==='field'&&(p.energy<100||move?.type==='dragon')
+  const wait=key==='field'?skills.field||sword.boost:key==='step'&&skills.steps?0:p.cd[key]
+  const off=wait>0||key==='field'&&(p.energy<100||skills.move?.type==='dragon')
   const text=off?cream:ink
   ctx.save()
   ctx.translate(x,y+(on?4:0))
@@ -2645,7 +2145,7 @@ function touchButton([key,x,y,w,,name,color]){
     path([left+10,top,right,top,right-10,top+70,left,top+70],fill,ink,4)
   }
   ribbon(-29,ink)
-  ribbon(-36,anger&&key==='book'?'#ff856e':prompt?mint:off?'#5b536c':color)
+  ribbon(-36,skills.anger&&key==='book'?'#ff856e':prompt?mint:off?'#5b536c':color)
   if(prompt){
     label(prompt[1].slice(2),0,-5,22,ink)
     rect(-43,15,86,5,ink,2)
@@ -2654,7 +2154,7 @@ function touchButton([key,x,y,w,,name,color]){
     label(name,knight?4:0,-10,knight?16:21,text)
     label(p.energy===100?'就绪':p.energy+'%',0,14,16,text)
   }else label(wait?wait.toFixed(1):name,0,0,23,text)
-  if(key==='step')for(let i=0;i<2;i++)oval(28+i*13,-25,5,5,i<steps?mint:'#393557',ink,2)
+  if(key==='step')for(let i=0;i<2;i++)oval(28+i*13,-25,5,5,i<skills.steps?mint:'#393557',ink,2)
   ctx.restore()
 }
 function controls(){
@@ -2684,14 +2184,14 @@ function desktopButtons(){
         rect(x-82,cy-34,164,68,'#102637',16,mint)
         label(title,x,cy-6,21,mint)
         rect(x-63,cy+15,126,5,'#3e5775',3)
-        rect(x-63,cy+15,126*progress,5,charge?gold:mint,3)
+        rect(x-63,cy+15,126*progress,5,skills.charge?gold:mint,3)
       }
       continue
     }
     const on=held(key), y=cy+(on?5:0)
-    const disabled=key==='tooth' ? !tooth :
-      key==='field' ? p.energy<100||!!field||!!sword.boost||move?.type==='dragon' :
-      key==='step' ? !steps : p.cd[key]>0
+    const disabled=key==='tooth' ? !skills.tooth :
+      key==='field' ? p.energy<100||!!skills.field||!!sword.boost||skills.move?.type==='dragon' :
+      key==='step' ? !skills.steps : p.cd[key]>0
     const wait=p.cd[key]||0
     const fill=disabled?'#33364d':color
     if(!on)oval(x,y+5,r+2,r+2,ink,ink,4)
@@ -2704,17 +2204,17 @@ function desktopButtons(){
       label(letter,x,y+23,18,text)
       continue
     }
-    const show=key==='field'&&(field||sword.boost) ? Math.ceil(field||sword.boost)+'s' :
-      wait&&(key!=='step'||!steps) ? wait.toFixed(1) : name
+    const show=key==='field'&&(skills.field||sword.boost) ? Math.ceil(skills.field||sword.boost)+'s' :
+      wait&&(key!=='step'||!skills.steps) ? wait.toFixed(1) : name
     label(show,x,y-10,show.length>=5?17:r>60?31:r<50?21:show.length===3?21:24,text)
     const keyWidth=letter.length>1?48:31
     rect(x-keyWidth/2,y+8,keyWidth,24,disabled?'#323953':ink,6)
     label(letter,x,y+20,16,disabled?'#b9bed5':cream)
     if(wait)arc(x,y,r-4,1-wait/cds[key],cream)
     if(key==='field'&&sword.boost)arc(x,y,r-4,sword.boost/sword.maxBoost,mint)
-    else if(key==='field'&&p.energy>0&&!field)arc(x,y,r-4,p.energy/100,gold)
-    if(key==='step')for(let i=0;i<2;i++)oval(x+31+i*14,y-40,7,7,i<steps?mint:'#393557',ink,3)
-    if((key==='field'&&!disabled)||(key==='tooth'&&tooth))
+    else if(key==='field'&&p.energy>0&&!skills.field)arc(x,y,r-4,p.energy/100,gold)
+    if(key==='step')for(let i=0;i<2;i++)oval(x+31+i*14,y-40,7,7,i<skills.steps?mint:'#393557',ink,3)
+    if((key==='field'&&!disabled)||(key==='tooth'&&skills.tooth))
       oval(x,y,r+3+2*Math.sin(time*8),r+3+2*Math.sin(time*8),'',gold,4)
   }
 }
@@ -2765,8 +2265,8 @@ function render(){
   shadow(me.x,me.z,64)
   for(const e of foes)tell(e)
   for(const e of foes)drawFoe(e)
-  if(anger){
-    const x=anger.x,y=floor-anger.z-anger.h-56+Math.sin(time*8)*4
+  if(skills.anger){
+    const x=skills.anger.x,y=floor-skills.anger.z-skills.anger.h-56+Math.sin(time*8)*4
     path([x-15,y,x+15,y,x,y+16],red,cream,3)
   }
   if(sticky>0){
@@ -2779,7 +2279,7 @@ function render(){
   for(const h of hazards)drawHazard(h)
   drawFx()
   ctx.restore()
-  if(flash)rect(0,0,W,H,'rgba('+(field?'165,111,255,':'255,70,65,')+flash+')')
+  if(flash)rect(0,0,W,H,'rgba('+(skills.field?'165,111,255,':'255,70,65,')+flash+')')
   if(film){
     drawFilm()
     if(!paused){
