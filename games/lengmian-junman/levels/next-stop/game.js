@@ -51,10 +51,12 @@ const totalFoes=waves.reduce((n,w)=>n+w.group.length,0)
 let wave=0, foes=[], shots=[], hazards=[], effects=[], elapsed=0, time=0, scene=0
 let ready=false, started=false, paused=false, ended=false, between=0, oilIn=0
 let field=0, shake=0, flash=0, stop=0, tooth=null, chargedSword=false
+let anger=null
+if(knight)p.cd.lasso=0
 let move=null, charge=null, combo=0, chain=0, steps=2, running=false, muted=false, audio
 const me={x:208,z:0,vz:0,dx:0,dir:1,stun:0,immune:0,jumps:0}
 const bindings={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',
-  KeyJ:'jab',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyF:'tooth',KeyK:'field',Escape:'pause',KeyP:'pause',KeyM:'mute',KeyL:'exit'}
+  KeyJ:'jab',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyF:knight?'lasso':'tooth',KeyK:'field',Escape:'pause',KeyP:'pause',KeyM:'mute',KeyL:'exit'}
 const inputs=new Map()
 const held=name=>[...inputs.values()].includes(name)
 const axis=()=>Number(held('right'))-Number(held('left'))
@@ -100,7 +102,7 @@ const swordCards={
     ['edgeHeal',1,'护心镜','消耗剑心回复 3 点生命，每次消耗限一次。'],
     ['edgeTide',1,'心如止水','持有剑心时，受到的伤害降低 15%。'],
     ['edgeCdr',1,'双向磨刀','消耗剑心时，连刺和拔刀斩各返还 0.35 秒冷却。'],
-    ['edgeDragon',2,'龙眼','带剑心的青龙偃月斩伤害提高 12%。']
+    ['edgeDragon',2,'龙眼','带剑心的大招伤害提高 12%。']
   ],
   '连刺':[
     ['uReach',1,'探路','连刺攻击距离增加 24。'],
@@ -153,22 +155,22 @@ const swordCards={
     ['oFast',3,'瞬步','一闪突进耗时缩短 28%，距离不变。'],
     ['oHeal',1,'穿针引线','一闪命中两个不同目标时，回复 4 点生命。']
   ],
-  '偃月斩':[
-    ['kReach',3,'龙须','青龙偃月斩向前延长 38 距离。'],
-    ['kNear',1,'龙爪','落点前方 135 范围内，偃月斩伤害提高 8%。'],
-    ['kFar',1,'龙尾','距离超过 215 时，偃月斩伤害提高 10%。'],
+  '上海色霸气！':[
+    ['kReach',3,'龙须','大招向前延长 38 距离。'],
+    ['kNear',1,'龙爪','落点前方 135 范围内，大招伤害提高 8%。'],
+    ['kFar',1,'龙尾','距离超过 215 时，大招伤害提高 10%。'],
     ['kJump',1,'跃龙门','起跳时向前最多多跃进 45 距离。'],
-    ['kTime',1,'余辉','偃月斩的攻防增益延长 0.4 秒。'],
-    ['kDrill',3,'青鳞连刺','青龙增益期间，连刺的攻击距离增加 56。'],
-    ['kDraw',1,'月下拔刀','青龙增益期间，拔刀斩的蓄满时间缩短 25%。'],
-    ['kJab',3,'斩浪','青龙增益期间，普攻距离增加 42。'],
-    ['kStep',1,'腾云','偃月斩落地后返还一闪 0.75 秒恢复时间。'],
-    ['kElite',2,'逆鳞','偃月斩对精英和首领伤害提高 12%。'],
-    ['kHeart',4,'点睛','偃月斩落地后获得剑心。'],
-    ['kBack',5,'神龙摆尾','偃月斩也会扫中身后 126 范围内的敌人，后方只受四成伤害。'],
-    ['kArmor',1,'龙鳞甲','青龙增益期间，受到的伤害再降低 18%。'],
-    ['kCycle',5,'风云再起','偃月斩命中后，连刺和拔刀斩各返还 1 秒冷却。'],
-    ['kHeal',4,'甘霖','偃月斩命中后每名敌人回复 3 点生命，最多回复 9 点。']
+    ['kTime',1,'余辉','大招的攻防增益延长 0.4 秒。'],
+    ['kDrill',3,'青鳞连刺','大招增益期间，连刺的攻击距离增加 56。'],
+    ['kDraw',1,'月下拔刀','大招增益期间，拔刀斩的蓄满时间缩短 25%。'],
+    ['kJab',3,'斩浪','大招增益期间，普攻距离增加 42。'],
+    ['kStep',1,'腾云','大招落地后返还一闪 0.75 秒恢复时间。'],
+    ['kElite',2,'逆鳞','大招对精英和首领伤害提高 12%。'],
+    ['kHeart',4,'点睛','大招落地后获得剑心。'],
+    ['kBack',5,'神龙摆尾','大招也会扫中身后 126 范围内的敌人，后方只受四成伤害。'],
+    ['kArmor',1,'龙鳞甲','大招增益期间，受到的伤害再降低 18%。'],
+    ['kCycle',5,'风云再起','大招命中后，连刺和拔刀斩各返还 1 秒冷却。'],
+    ['kHeal',4,'甘霖','大招命中后每名敌人回复 3 点生命，最多回复 9 点。']
   ],
   '连招':[
     ['uiTime',1,'从容收刀','末刺接拔刀斩的衔接窗口延长 0.5 秒。'],
@@ -185,7 +187,7 @@ const swordCards={
     ['ioHeart',3,'穿云','穿身斩命中时返还拔刀斩 0.9 秒冷却。'],
     ['ouEnd',4,'雁回','回身追刺末刺多造成 7 点伤害。'],
     ['ojEnd',3,'闪后收尾','一闪命中后 1.2 秒内接普攻，直接打出第三剑。'],
-    ['ikPower',3,'满月升龙','满蓄拔刀斩命中后 2 秒内开大，偃月斩伤害提高 16%。']
+    ['ikPower',3,'满月升龙','满蓄拔刀斩命中后 2 秒内开大，大招伤害提高 16%。']
   ]
 }
 const rarities=['普通','黄金','棱彩']
@@ -196,6 +198,7 @@ const has=id=>knight&&selectedCards.has(id)
 const sword={boost:0,maxBoost:5,ui:0,ou:0,ji:0,oj:0,ik:0,double:0,turn:1}
 const slash={damage:145,reach:400,stun:1,boost:.30,rise:.11,peak:.45,impact:.71,end:.93}
 function clearLinks(){
+  anger=null
   for(const key of swordTimers)if(key!=='boost')sword[key]=0
   if(has('edgeStart'))chargedSword=true
 }
@@ -274,6 +277,7 @@ function swordHit(a,e){
     if(!e.hp&&has('jKill')&&!a.healed){a.healed=true;restore(4)}
   }
   if(a.type==='thrust'){
+    if(first)restore(1)
     if(a.index<=3)a.marks.set(e,(a.marks.get(e)||0)+1)
     if(a.index===a.count){
       sword.ui=1.05+(has('uiTime') ? .5:0)
@@ -354,10 +358,13 @@ function commitDraw(){
   p.cd.kick=Combat.cooldown(p).kick*(has('iCdr')?3.55/3.8:1)
   return Math.min(1,c.time/c.duration)
 }
+function drawRadius(power,follow){
+  return 145+103*power+(has('iReach')?22:0)+(chargedSword&&has('edgeI')?28:0)+
+    (power===1&&has('iWide')?62:0)+(follow&&has('uiReach')?26:0)
+}
 function releaseDraw(){
   const follow=charge.follow,power=commitDraw()
-  const radius=145+103*power+(has('iReach')?22:0)+(chargedSword&&has('edgeI')?28:0)+
-    (power===1&&has('iWide')?62:0)+(follow&&has('uiReach')?26:0)
+  const radius=drawRadius(power,follow)
   swordMove('draw',.345,radius,Math.round(22+35*power),{power,follow})
 }
 function flashCooldown(){
@@ -437,9 +444,44 @@ function updateDragon(a,dt){
     sound(218,32,.36,'sawtooth',.08)
   }
 }
+// One counter per hit. Keep the actual attacker even when a projectile arrives later.
+function beginLasso(){
+  const target=anger
+  p.cd.lasso=5
+  anger=charge=null
+  if(target.caught){
+    releaseFood()
+    state(boss,'recover',.39)
+  }
+  const distance=target===boss&&boss.bar===2?166:100
+  me.dir=sign(target.x-me.x)
+  if(me.x+me.dir*distance<55||me.x+me.dir*distance>W-55)me.dir*=-1
+  me.stun=me.dx=0
+  me.immune=Math.max(me.immune,.52)
+  if(target===boss)boss.stun=Math.max(boss.stun,.52)
+  else stagger(target,.52)
+  target.dx=target.vz=0
+  swordMove('lasso',.52,0,0,{target,from:target.x,height:target.z,to:me.x+me.dir*distance,
+    base:27,heavy:true,attack:level.attack(27)})
+  sound(210,740,.19,'triangle')
+}
+function updateLasso(a){
+  const e=a.target
+  if(a.t<.36){
+    const u=clamp((a.t-.1)/.23,0,1)
+    e.x=a.to+(a.from-a.to)*(1-u)**2
+    e.z=a.height*(1-u)
+  }else if(!a.cracked){
+    a.cracked=true
+    hit(e,a)
+    pop(e.x,floor-e.h-10,'啪！',gold)
+    sound(1320,55,.09,'sawtooth',.1)
+  }
+}
 function updateSword(a,dt){
   a.t+=dt
-  if(a.type==='dragon')updateDragon(a,dt)
+  if(a.type==='lasso'){lift(me,dt);updateLasso(a)}
+  else if(a.type==='dragon')updateDragon(a,dt)
   else{
     lift(me,dt)
     if(a.type==='thrust'){
@@ -488,7 +530,8 @@ function updateSword(a,dt){
   if(move===a&&a.t>=a.life)move=null
 }
 function swordAction(key){
-  if(move?.type==='dragon')return
+  if(move?.type==='dragon'||move?.type==='lasso')return
+  if(key==='lasso'&&anger)return beginLasso()
   if(key==='field'){
     if(!sword.boost&&level.ultimate())beginDragon()
     return
@@ -656,11 +699,15 @@ function lift(a,dt){
   a.x=clamp(a.x+a.dx*dt,53,W-53)
   a.dx*=Math.exp(-8*dt)
 }
-function hurt(damage,dir,pullTo){
+function hurt(damage,dir,source,pullTo){
   if(me.immune>0||debug?.invincible||p.hp<=0)return false
   if(counter)tooth={x:me.x,z:me.z,dir:-dir,life:2}
   if(knight)damage=defendSword(damage)
   p.hp=Math.max(0,p.hp-damage)
+  if(knight&&!p.cd.lasso&&p.hp&&source?.hp&&foes.includes(source)){
+    anger=source
+    pop(me.x,floor-me.z-220,'发怒！',red)
+  }
   me.dx=dir*445
   if(pullTo!==undefined)me.dx=clamp((pullTo-me.x)*8,-2900,2900)
   me.immune=.78
@@ -848,6 +895,7 @@ function updateHero(dt){
     if(move&&move.type!=='jab')return updateSword(move,dt)
     if(charge){
       charge.time+=dt
+      if(charge.time+1e-9>=charge.duration)charge.time=charge.duration
       if(axis())me.dir=axis()
       if(has('iWalk'))me.x+=axis()*90*dt
       lift(me,dt)
@@ -953,7 +1001,7 @@ function onBossHit(oldBar,stun){
       radius:rand(249,618),height:rand(65,118),delay:i/35
     }))}
     resetInputs()
-    move=tooth=null
+    move=tooth=anger=null
     shots=[]
     hazards=[]
     return
@@ -1076,7 +1124,7 @@ function updateCook(b,dt){
   if(b.callIn<=0&&snacks.length<3){
     b.spawnX=clamp(b.x+(b.x>640?-1:1)*rand(178,324),94,W-94)
     state(b,'summon',.49)
-  }else if(b.biteIn<=0&&b.hp<bossHealth[0]&&snacks.length){
+  }else if(b.biteIn<=0&&b.hp<bossHealth[0]&&snacks.length&&move?.type!=='lasso'){
     b.food=snacks[Math.floor(rand(0,snacks.length))]
     b.food.caught=true
     b.grabX=b.food.x
@@ -1091,7 +1139,7 @@ function updateCook(b,dt){
 function updateMother(b,dt){
   if(b.state==='discard'){
     if(b.left<=0){
-      shots.push({kind:'ladle',x:b.x+b.dir*86,z:82,dir:b.dir,t:0,speed:648,damage:12})
+      shots.push({kind:'ladle',source:b,x:b.x+b.dir*86,z:82,dir:b.dir,t:0,speed:648,damage:12})
       state(b,'recover',.45)
       sound(800,130,.28,'triangle')
     }
@@ -1146,7 +1194,7 @@ function updateMother(b,dt){
   if(b.state==='rock'){
     if(b.left<=0){
       const from=b.x+b.dir*53
-      shots.push({kind:'rock',x:from,from,to:b.aimX,z:279,t:0,duration:.96,damage:15})
+      shots.push({kind:'rock',source:b,x:from,from,to:b.aimX,z:279,t:0,duration:.96,damage:15})
       b.cd=2.96
       state(b,'smash',.52)
       sound(134,43,.28,'sawtooth')
@@ -1210,10 +1258,10 @@ function updateRock(a){
   a.x=a.from+(a.to-a.from)*u
   a.z=279*(1-u)+560*u*(1-u)
   if(!a.hit&&Math.abs(me.x-a.x)<68&&a.z<me.z+173&&a.z+56>me.z){
-    a.hit=hurt(a.damage,sign(a.to-a.from))
+    a.hit=hurt(a.damage,sign(a.to-a.from),a.source)
   }
   if(u===1){
-    if(!a.hit&&Math.abs(me.x-a.to)<100&&me.z<75)hurt(a.damage,sign(me.x-a.x))
+    if(!a.hit&&Math.abs(me.x-a.to)<100&&me.z<75)hurt(a.damage,sign(me.x-a.x),a.source)
     a.spent=true
     quake(9)
     burst(a.x,floor-21,'#aebcd1',22)
@@ -1224,7 +1272,7 @@ function updateRock(a){
 
 // Attacks lock their facing or their landing point as soon as the tell starts.
 function fire(e,kind,dir,speed,damage){
-  shots.push({kind,x:e.x,dir,speed,damage,z:kind==='bubble'?79:22,t:0})
+  shots.push({kind,source:e,x:e.x,dir,speed,damage,z:kind==='bubble'?79:22,t:0})
 }
 function walk(e,dt){
   const dist=Math.abs(me.x-e.x)
@@ -1262,7 +1310,7 @@ function walk(e,dt){
 function melee(e,reach,height,damage,pull=false){
   const delta=(me.x-e.x)*e.dir
   if(delta>=-42&&delta<=reach&&me.z<height)
-    hurt(damage,e.dir,pull?e.x+e.dir*78:undefined)
+    hurt(damage,e.dir,e,pull?e.x+e.dir*78:undefined)
 }
 function updateFoe(e,dt){
   if(e===boss)return updateBoss(dt)
@@ -1308,7 +1356,7 @@ function updateFoe(e,dt){
     case 'roll':
       e.x+=e.dir*584*dt
       e.phase+=dt*11*e.dir
-      if(!e.connected&&Math.abs(e.x-me.x)<64&&me.z<83)e.connected=hurt(8,e.dir)
+      if(!e.connected&&Math.abs(e.x-me.x)<64&&me.z<83)e.connected=hurt(8,e.dir,e)
       if(e.left<=0||e.x<65||e.x>W-65){
         e.cd=1.8
         state(e,'recover',.72)
@@ -1331,7 +1379,7 @@ function updateFoe(e,dt){
       e.x=e.from+(e.to-e.from)*u
       e.z=197*4*u*(1-u)
       if(e.left<=0){
-        if(Math.abs(me.x-e.x)<141&&me.z<130)hurt(14,sign(me.x-e.x))
+        if(Math.abs(me.x-e.x)<141&&me.z<130)hurt(14,sign(me.x-e.x),e)
         for(const d of [-1,1])fire(e,'pepper',d,381,9)
         e.previous='slam'
         e.cd=2.05
@@ -1350,7 +1398,7 @@ function updateFoe(e,dt){
       break
     case 'rocket':
       e.x+=e.dir*836*dt
-      if(!e.connected&&Math.abs(me.x-e.x)<103&&me.z<120)e.connected=hurt(13,e.dir)
+      if(!e.connected&&Math.abs(me.x-e.x)<103&&me.z<120)e.connected=hurt(13,e.dir,e)
       if(e.left<=0||e.x<83||e.x>W-83){
         for(const d of [-1,1])fire(e,'pepper',d,332,7)
         quake(5)
@@ -1382,7 +1430,7 @@ function updateShots(dt){
     if(a.kind==='rock'){updateRock(a);continue}
     a.x+=a.dir*dt*a.speed
     if(Math.abs(a.x-me.x)<50&&me.z<a.z+22){
-      hurt(a.damage,a.dir)
+      hurt(a.damage,a.dir,a.source)
       burst(a.x,floor-a.z,a.kind==='pepper'?red:mint)
       a.spent=true
     }
@@ -1444,6 +1492,7 @@ function update(dt){
   if(foes.some(e=>!e.hp))foes=alive()
   for(const e of foes)updateFoe(e,dt*(e===boss&&e.state==='discard'?1:slow))
   if(foes.some(e=>e.eaten))foes=foes.filter(e=>!e.eaten)
+  if(anger&&!foes.includes(anger))anger=null
   // Keep silhouettes readable, even when several enemies close in on the same side.
   for(let i=0;i<foes.length;i++)for(let j=i+1;j<foes.length;j++){
     const a=foes[i],b=foes[j]
@@ -1466,18 +1515,28 @@ function update(dt){
   }
 }
 
-const pads=[
+const touch=navigator.maxTouchPoints>0
+// 手机沿用正式关卡的中心点和触控宽度，桌面保留原来的圆形按键。
+const pads=touch?[
+  ['left',86,626,136],['right',222,626,136],
+  ['field',530,638,127,'K',knight?'上海色霸气！':'力场','#ff86b4'],
+  ['punch',660,638,127,'U',knight?'连刺':'冲拳','#ffe191'],
+  ['kick',790,638,127,'I',knight?'拔刀斩':'蓄踢','#ffc06a'],
+  ['step',920,638,127,'O',knight?'一闪':'顺身','#79e9ff'],
+  ['jab',1059,638,147,'J','普攻',gold],
+  ['jump',1197,638,127,'空格','跳跃',mint]
+]:[
   ['left',78,641,53,'A','左','#8caaff'],['right',202,641,53,'D','右','#8caaff'],
   ['jump',335,641,53,'空格','跳跃','#7bddd9'],
-  ['field',651,642,53,'K',knight?'偃月斩':'力场',knight?mint:'#c49bff'],
+  ['field',651,642,53,'K',knight?'上海色霸气！':'力场',knight?mint:'#c49bff'],
   ['punch',783,641,53,'U',knight?'连刺':'冲拳','#83d9ff'],
   ['kick',912,641,53,'I',knight?'拔刀斩':'蓄踢','#ffa061'],
   ['step',1040,641,53,'O',knight?'一闪':'顺身',mint],
   ['jab',1190,628,69,'J',knight?'剑斩':'连击',gold]
 ]
-if(knight)pads.splice(3,0,['book',491,641,53,'H','海克斯','#dac6ff'])
-if(counter)pads.splice(3,0,['tooth',501,643,45,'F','回牙',cream])
-const topKeys=[['mute',1153,51,30],['pause',1230,51,30]]
+if(knight)pads.push(['book',...(touch?[400,638,127]:[491,641,53]),'H','海克斯','#dac6ff'])
+if(counter)pads.push(['tooth',...(touch?[400,638,127]:[501,643,45]),'F','回牙',cream])
+const topKeys=touch?[['mute',416,55,39],['pause',1220,55,41]]:[['mute',1153,51,30],['pause',1230,51,30]]
 function resetInputs(){
   inputs.clear()
   charge=null
@@ -1503,7 +1562,7 @@ function press(id,key){
     if(['left','right','jab'].includes(key))inputs.set(id,key)
     return
   }
-  if((key==='tooth'&&!tooth)||(key==='field'&&p.energy<100))return
+  if((key==='lasso'&&!anger)||(key==='tooth'&&!tooth)||(key==='field'&&p.energy<100))return
   if(held(key)){inputs.set(id,key);return}
   inputs.set(id,key)
   started=true
@@ -1525,7 +1584,9 @@ function point(ev){
 }
 // The follow-up prompt uses the same inputs as the skill buttons, including hold/release for I.
 function comboPrompt(){
-  if(!knight||!started||me.stun||film||between)return
+  if(!knight||!started||film||between)return
+  if(anger)return ['lasso','F 牛仔捆绑',1]
+  if(me.stun)return
   if(charge&&steps)return ['step','O 穿身斩',Math.min(1,charge.time/charge.duration)]
   if(move&&move.type!=='jab'&&move.type!=='thrust'&&!(move.type==='flash'&&move.crossed))return
   if(sword.ou&&!p.cd.punch&&move?.type!=='thrust')
@@ -1536,8 +1597,24 @@ function comboPrompt(){
 function padAt(ev){
   const [x,y]=point(ev)
   if(paused&&y>474&&y<558&&Math.abs(x-640)<280)return x>640?'pause':'exit'
-  if(knight&&started&&!paused&&Math.abs(x-491)<83&&Math.abs(y-641)<39)return comboPrompt()?.[0]
-  return [...topKeys,...(paused?[]:pads)].find(([,cx,cy,r])=>Math.hypot(x-cx,y-cy)<r+8)?.[0]
+  for(const [key,cx,cy,r] of topKeys){
+    if(touch){
+      const top=16
+      if(x>=cx-r&&x<cx+r&&y>=top&&y<top+2*r)return key
+    }else if(Math.hypot(x-cx,y-cy)<r+8)return key
+  }
+  if(paused)return
+  for(const [key,cx,cy,size] of pads){
+    const dx=x-cx,dy=y-cy
+    if(touch){
+      if(dx< -size/2||dx>=size/2)continue
+      if(key==='left'||key==='right'){if(y<538||y>=720)continue}
+      else if(dy< -64||dy>=64)continue
+    }else if(key==='book'&&started){
+      if(Math.abs(dx)>=83||Math.abs(dy)>=39)continue
+    }else if(Math.hypot(dx,dy)>=size+8)continue
+    return key==='book'&&started?comboPrompt()?.[0]:key
+  }
 }
 canvas.addEventListener('pointerdown',ev=>{
   ev.preventDefault()
@@ -1750,10 +1827,32 @@ function dragonArt(a,x,y){
   if(boss?.stun&&boss.bar===2)return
   const tx=clamp(x+((d>0?W-x:x)>294?205:-290)*d,boss?.memory?918:482,W-153)
   rect(tx-136,110,272,48,'#092535ed',14,gold,2)
-  label('青 龙 偃 月 斩',tx,135,26,mint,'center',3)
+  label('上海色霸气！',tx,135,26,mint,'center',3)
+}
+function drawLasso(a,x,y){
+  const e=a.target,tx=e.x,ty=floor-e.z-e.h*.54
+  const hand=x+me.dir*43,hy=y-91,u=Math.min(1,a.t/.1)
+  const tip=hand+(tx-hand)*u,tipY=hy+(ty-hy)*u
+  fighterFrame(a.t<.28?8:10,x,y,me.dir,0)
+  ctx.beginPath()
+  ctx.moveTo(hand,hy)
+  ctx.quadraticCurveTo((hand+tip)/2,hy+46*(1-u),tip,tipY)
+  paint('',ink,9)
+  paint('','#f7bc59',5)
+  const r=e.h*.32
+  for(const dy of [-6,5])oval(tip,tipY+dy,r,13,'','#ffcd65',4)
+  if(a.t>.23){
+    const swing=clamp((a.t-.23)/.13,0,1)
+    ctx.beginPath()
+    ctx.moveTo(hand,hy)
+    ctx.quadraticCurveTo(hand-me.dir*102*(1-swing),hy-225,tx,ty-170*(1-swing))
+    paint('',ink,10)
+    paint('',a.cracked?cream:'#ff6b36',5)
+  }
 }
 function swordArt(){
   const x=me.x,y=floor-me.z,a=move
+  if(a?.type==='lasso')return drawLasso(a,x,y)
   if(a?.type==='dragon'){dragonArt(a,x,y);return}
   const pose=charge?0:a.type==='draw'?(a.cut?2:0):a.type==='flash'?(a.released?1:0):
     (a.index&&a.t-.056-(a.index-1)*a.spacing<.094?1:0)
@@ -1769,7 +1868,9 @@ function swordArt(){
   }
   if(charge){
     const u=Math.min(1,charge.time/charge.duration)
-    oval(x,y-4,65+41*u,13,'#2ff7cf33',u===1?gold:mint,3)
+    const radius=drawRadius(u,charge.follow),color=u===1?gold:mint
+    oval(x,y-82,radius,radius,color+'15',color,3)
+    oval(x,y-4,radius,14,color+'33',color,2)
     rect(x-56,y-172,112,13,ink,6)
     rect(x-53,y-169,106*u,7,u===1?gold:mint,4)
     ctx.shadowColor=gold
@@ -1984,7 +2085,7 @@ function drawBoss(){
   }
 }
 function bossHud(){
-  const x=411,y=17,w=458,ratio=boss.hp/bossHealth[boss.bar-1]
+  const x=touch?467:411,y=17,w=458,ratio=boss.hp/bossHealth[boss.bar-1]
   rect(x,y,w,82,'#0b1028ef',19,'#f9994b',3)
   label('碳水酵母',x+20,y+23,19,gold,'left')
   label(bossName(),x+w/2+16,y+23,23,cream)
@@ -1992,7 +2093,7 @@ function bossHud(){
   rect(x+19,y+43,w-38,20,'#43223a',6)
   const healing=boss.state==='sip'&&!boss.stun&&boss.hp<bossHealth[1]
   if(ratio)rect(x+19,y+43,(w-38)*ratio,20,healing?mint:boss.memory?pink:'#fb5b45',6)
-  label(boss.hp+' / '+bossHealth[boss.bar-1],640,y+53,15,cream,'center',3)
+  label(boss.hp+' / '+bossHealth[boss.bar-1],x+w/2,y+53,15,cream,'center',3)
   const power=boss.bar===1?boss.pressure/1.5:boss.memory/4.8
   if(power>0)rect(x+19,y+67,(w-38)*power,6,boss.bar===1?'#85ddff':pink,3)
   if(boss.memory>0&&!boss.stun){
@@ -2264,7 +2365,8 @@ function hud(){
   label('击倒',978,50,19,cream)
   label(boss?level.kills:level.kills+' / '+totalFoes,1047,50,23,gold)
   for(const [type,x,y] of topKeys){
-    oval(x,y,29,29,'#0e142eee','#827894',2)
+    if(touch)oval(x,y,28,28,ink,cream,3)
+    else oval(x,y,29,29,'#0e142eee','#827894',2)
     if(type==='pause'){
       if(paused)path([x-8,y-11,x+11,y,x-8,y+11],cream)
       else for(const offset of [-9,3])rect(x+offset,y-11,6,22,cream,2)
@@ -2285,14 +2387,72 @@ function hud(){
     label('攻击 +30%  防御 +30%   '+sword.boost.toFixed(1)+' 秒',184,129,19,mint)
     rect(43,144,282*sword.boost/sword.maxBoost,4,mint,2)
   }
-  if(field||chargedSword||tooth){
-    const effect=field?'动漫力场  '+field.toFixed(1)+' s':chargedSword?'剑心  +6':'回牙  '+tooth.life.toFixed(1)+' s'
+  if(p.cd.lasso){
+    const y=sword.boost?159:111
+    rect(211,y,167,33,'#161836f0',10)
+    label('捆绑冷却 '+p.cd.lasso.toFixed(1)+'s',294,y+16,18,cream)
+  }
+  if(field||chargedSword||tooth||anger){
+    const effect=anger?'发怒！  F 捆绑':field?'动漫力场  '+field.toFixed(1)+' s':chargedSword?'剑心  +'+(has('edge')?8:6):'回牙  '+tooth.life.toFixed(1)+' s'
     const top=sword.boost?159:111
     rect(34,top,173,33,'#161836f0',10)
-    label(effect,121,top+16,18,field?'#daaaff':gold)
+    label(effect,121,top+16,18,anger?'#ff856e':field?'#daaaff':gold)
   }
 }
+function touchButton([key,x,y,w,,name,color]){
+  const on=held(key)
+  if(key==='left'||key==='right'){
+    oval(x,y,58,58,on?mint:'#171329db',cream,4)
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.scale(key==='left'?-1.45:1.45,1.45)
+    path([-11,-17,0,-17,14,0,0,17,-11,17,2,0],cream,ink,3)
+    ctx.restore()
+    return
+  }
+  if(key==='tooth'&&!tooth)return
+  const prompt=key==='book'&&started?comboPrompt():null
+  if(key==='book'&&started&&!prompt)return
+  const wait=key==='field'?field||sword.boost:key==='step'&&steps?0:p.cd[key]
+  const off=wait>0||key==='field'&&(p.energy<100||move?.type==='dragon')
+  const text=off?cream:ink
+  ctx.save()
+  ctx.translate(x,y+(on?4:0))
+  ctx.scale(1,1.32)
+  const left=-w/2+3,right=left+w-7
+  function ribbon(top,fill){
+    path([left+10,top,right,top,right-10,top+70,left,top+70],fill,ink,4)
+  }
+  ribbon(-29,ink)
+  ribbon(-36,anger&&key==='book'?'#ff856e':prompt?mint:off?'#5b536c':color)
+  if(prompt){
+    label(prompt[1].slice(2),0,-5,22,ink)
+    rect(-43,15,86,5,ink,2)
+    rect(-43,15,86*prompt[2],5,gold,2)
+  }else if(key==='field'&&!wait){
+    label(name,knight?4:0,-10,knight?16:21,text)
+    label(p.energy===100?'就绪':p.energy+'%',0,14,16,text)
+  }else label(wait?wait.toFixed(1):name,0,0,23,text)
+  if(key==='step')for(let i=0;i<2;i++)oval(28+i*13,-25,5,5,i<steps?mint:'#393557',ink,2)
+  ctx.restore()
+}
 function controls(){
+  if(touch){
+    rect(0,575,W,145,gradient(575,145,[[0,'#0b092000'],[1,'#100822ef']]))
+    for(const pad of pads)touchButton(pad)
+  }else desktopButtons()
+  const bossAction=boss&&(!started||['discard','sip','bite','sob'].includes(boss.state))
+  const tip=bossAction?bossHint():!started?'按 A / D 或点方向键开打　·　按住 J 连击　·　P 暂停查看招式':
+    hazards.some(h=>h.kind==='oil')?'注意落油！离开橙圈，热油也能烫晕敌人':
+    hazards.some(h=>h.kind==='bomb')?'甜甜圈要炸了！跳起或冲出粉圈':boss?bossHint():waves[wave].tip
+  ctx.font='900 19px "Microsoft YaHei", system-ui'
+  const hint=knight&&!started?(touch?'点海克斯试装  ':'H 海克斯试装  ')+selectedCards.size+
+    (touch?'/2　·　方向键开战　·　暂停查看连招':'/2　·　方向键开战　·　P 查看连招'):tip
+  const width=ctx.measureText(hint).width+62
+  rect(631-width/2,536,width,38,'#0c1025ee',18,'#52435d',2)
+  label(hint,631,555,19,started?cream:gold)
+}
+function desktopButtons(){
   const cds=Combat.cooldown(p)
   cds.step=flashCooldown()
   for(const [key,x,cy,r,letter,name,color] of pads){
@@ -2325,7 +2485,7 @@ function controls(){
     }
     const show=key==='field'&&(field||sword.boost) ? Math.ceil(field||sword.boost)+'s' :
       wait&&(key!=='step'||!steps) ? wait.toFixed(1) : name
-    label(show,x,y-10,r>60?31:r<50?21:show.length===3?21:24,text)
+    label(show,x,y-10,show.length>5?15:r>60?31:r<50?21:show.length===3?21:24,text)
     const keyWidth=letter.length>1?48:31
     rect(x-keyWidth/2,y+8,keyWidth,24,disabled?'#323953':ink,6)
     label(letter,x,y+20,16,disabled?'#b9bed5':cream)
@@ -2336,15 +2496,6 @@ function controls(){
     if((key==='field'&&!disabled)||(key==='tooth'&&tooth))
       oval(x,y,r+3+2*Math.sin(time*8),r+3+2*Math.sin(time*8),'',gold,4)
   }
-  const bossAction=boss&&(!started||['discard','sip','bite','sob'].includes(boss.state))
-  const tip=bossAction?bossHint():!started?'按 A / D 或点方向键开打　·　按住 J 连击　·　P 暂停查看招式':
-    hazards.some(h=>h.kind==='oil')?'注意落油！离开橙圈，热油也能烫晕敌人':
-    hazards.some(h=>h.kind==='bomb')?'甜甜圈要炸了！跳起或冲出粉圈':boss?bossHint():waves[wave].tip
-  ctx.font='900 19px "Microsoft YaHei", system-ui'
-  const hint=knight&&!started?'H 海克斯试装  '+selectedCards.size+'/2　·　方向键开战　·　P 查看连招':tip
-  const width=ctx.measureText(hint).width+62
-  rect(631-width/2,536,width,38,'#0c1025ee',18,'#52435d',2)
-  label(hint,631,555,19,started?cream:gold)
 }
 function overlay(){
   if(paused){
@@ -2352,11 +2503,11 @@ function overlay(){
     rect(295,114,690,486,'#161932',30,gold,4)
     label('热量城  ·  已暂停',640,169,35,gold)
     const list=knight?[
-      ['A / D','移动，空格二段跳，按住 J 三段剑斩'],
-      ['U → I','末刺命中接拔刀，起手 '+(has('uiPower')?55:35)+'% 蓄力，松开 I 圆斩'],
+      ['F','受击发怒，牛仔捆绑拉回攻击者抽一鞭，冷却 5 秒'],
+      ['U → I','连刺每段命中回 1 血，末刺接拔刀自带 '+(has('uiPower')?55:35)+'% 蓄力'],
       ['I → O','蓄力按 O 穿身斩，消耗两招冷却'],
       ['O → U','一闪穿过敌人后，按 U 回身追刺'],
-      ['K','青龙偃月斩，眩晕 1 秒，攻防 +30% 持续 '+(has('kTime')?'5.4':'5')+' 秒'],
+      ['K','上海色霸气！眩晕 1 秒，攻防 +30% 持续 '+(has('kTime')?'5.4':'5')+' 秒'],
       ['剑心','一闪后下一剑伤害 +'+(has('edge')?8:6)+'，大招增益期间不攒能']
     ]:[
       ['A / D','左右移动，空格或 W 二段跳'],
@@ -2393,6 +2544,10 @@ function render(){
   shadow(me.x,me.z,64)
   for(const e of foes)tell(e)
   for(const e of foes)drawFoe(e)
+  if(anger){
+    const x=anger.x,y=floor-anger.z-anger.h-56+Math.sin(time*8)*4
+    path([x-15,y,x+15,y,x,y+16],red,cream,3)
+  }
   drawHero()
   for(const e of foes)if(e.state==='lash')drawWhip(e)
   for(const a of shots)drawShot(a)
@@ -2403,9 +2558,10 @@ function render(){
   if(film){
     drawFilm()
     if(!paused){
-      oval(1230,51,24,24,ink,'#aaa3b6')
-      rect(1223,42,5,18,cream,2)
-      rect(1232,42,5,18,cream,2)
+      const [,x,y]=topKeys[1]
+      oval(x,y,24,24,ink,'#aaa3b6')
+      rect(x-7,y-9,5,18,cream,2)
+      rect(x+2,y-9,5,18,cream,2)
     }
   }else{
     hud()
