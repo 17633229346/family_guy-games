@@ -1829,26 +1829,91 @@ function dragonArt(a,x,y){
   rect(tx-136,110,272,48,'#092535ed',14,gold,2)
   label('上海色霸气！',tx,135,26,mint,'center',3)
 }
-function drawLasso(a,x,y){
-  const e=a.target,tx=e.x,ty=floor-e.z-e.h*.54
-  const hand=x+me.dir*43,hy=y-91,u=Math.min(1,a.t/.1)
-  const tip=hand+(tx-hand)*u,tipY=hy+(ty-hy)*u
-  fighterFrame(a.t<.28?8:10,x,y,me.dir,0)
-  ctx.beginPath()
-  ctx.moveTo(hand,hy)
-  ctx.quadraticCurveTo((hand+tip)/2,hy+46*(1-u),tip,tipY)
-  paint('',ink,9)
-  paint('','#f7bc59',5)
-  const r=e.h*.32
-  for(const dy of [-6,5])oval(tip,tipY+dy,r,13,'','#ffcd65',4)
-  if(a.t>.23){
-    const swing=clamp((a.t-.23)/.13,0,1)
-    ctx.beginPath()
-    ctx.moveTo(hand,hy)
-    ctx.quadraticCurveTo(hand-me.dir*102*(1-swing),hy-225,tx,ty-170*(1-swing))
-    paint('',ink,10)
-    paint('',a.cracked?cream:'#ff6b36',5)
+// Glasses anchors in each 256px atlas cell (run, sword strikes, shout).
+const angryEyes={run:[66,66,-.19],8:[108,81,-.16],9:[113,78,-.15],10:[109,70,-.13],14:[98,51,-.24]}
+function angryPose(x,y,dir,pose,whip=false){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(-dir*185/256,185/256)
+  ctx.translate(-128,-256)
+  ctx.save()
+  if(whip){
+    // Keep the gauntlet, leaving the sword outside the whip pose.
+    path([0,0,256,0,256,256,0,256,0,186,82,148,71,108,0,108],'')
+    ctx.clip()
   }
+  ctx.shadowColor='#ff3318'
+  ctx.shadowBlur=10
+  ctx.drawImage(art.maigei,pose%4*256,Math.floor(pose/4)*256,256,256,0,0,256,256)
+  ctx.restore()
+  // Expression follows the tilt of the glasses in each pose.
+  const [ex,ey,tilt]=angryEyes[pose]||angryEyes.run
+  ctx.translate(ex,ey)
+  ctx.rotate(tilt)
+  oval(2,-3,31,19,'#eb311957')
+  for(const side of [-1,1]){
+    ctx.save()
+    ctx.scale(side,1)
+    path([2,-6,28,-11,25,5,6,7],'#9d151f',ink,2)
+    path([4,-3,24,-8,20,2,9,3],'#fff6a0')
+    path([2,-5,14,-16,34,-18,19,-12,6,-2],'#321423')
+    ctx.restore()
+  }
+  if(pose!==14)path([-7,18,8,15,17,19,1,25],cream,'#4a151d',2)
+  ctx.translate(39,-29+Math.sin(time*16)*2)
+  for(let i=0;i<4;i++){
+    ctx.rotate(Math.PI/2)
+    const vein=[2,-14,4,-5,14,-3]
+    path(vein,'',cream,8)
+    path(vein,'','#ed1927',4)
+  }
+  ctx.restore()
+}
+function drawLasso(a,x,y){
+  const e=a.target,dir=sign(e.x-x)
+  const cast=clamp(a.t/.1,0,1),pull=clamp((a.t-.1)/.23,0,1)
+  const recoil=clamp((a.t-.39)/.13,0,1)
+  const drive=cast*12-10*pull+10*Math.sin(recoil*Math.PI)
+  const body=x+dir*drive
+  const extended=a.t>.035&&recoil<.8
+  angryPose(body,y,dir,extended?10:14,extended)
+  const hand=body+dir*(extended?34:44),hy=y-(extended?96:95)
+  const dx=e.x-hand,dy=floor-e.z-e.h*.54-hy
+  const length=Math.hypot(dx,dy)*(1-(1-cast)**2)*(1-recoil)
+  if(length<1)return
+  ctx.save()
+  ctx.translate(hand,hy)
+  ctx.rotate(Math.atan2(dy,dx))
+  // A taut leather lash with a bright cutting edge, running from the fist to the attacker.
+  const grip=Math.min(22,length*.3)
+  const width=a.cracked?7:4
+  path([0,-width,grip,-width,length,-1,length,1,grip,width,0,width],'#bc3020',ink,4)
+  path([grip,-2,length,0,grip,1],'#ffd267')
+  rect(-4,-5,grip+4,10,'#442135',3,ink,2)
+  for(const at of [0,grip-3])rect(at,-5,3,10,gold)
+  for(let i=grip+6;i<length-6;i+=13){
+    const h=width*(1-i/length)
+    path([i-2,-h,i+2,h],'','#662330',2)
+  }
+  const snap=a.cracked?1-recoil:1-pull
+  if(snap>0)for(const side of [-1,1]){
+    const offset=side*(8+9*(1-snap))
+    const start=length*(side>0 ? .31:.05)
+    path([start,offset,length,offset,start+length*.14,offset+side*4*snap],cream)
+  }
+  if(a.cracked||cast>.96&&pull<.28){
+    const size=a.cracked?47*(1-recoil):24
+    for(let i=0;i<8;i++){
+      const angle=i*Math.PI/4+.24
+      ctx.save()
+      ctx.translate(length,0)
+      ctx.rotate(angle)
+      path([0,-6,size*(i%2 ? .6:1),0,0,6],i%2?cream:gold)
+      ctx.restore()
+    }
+    oval(length,0,8,8,cream)
+  }
+  ctx.restore()
 }
 function swordArt(){
   const x=me.x,y=floor-me.z,a=move
@@ -1905,6 +1970,18 @@ function bladeEffect(f,ratio){
 
 function drawHero(){
   const {x,z,dir}=me,y=floor-z
+  if(anger){
+    const d=sign(anger.x-x)
+    for(let i=-2;i<=2;i++){
+      const u=(time*1.9+i*.23+1)%1
+      const sx=x+i*22,sy=y-14-150*u
+      path([sx-5,sy,sx+4,sy,sx-d*12,sy-32*(1-u)],i%2?red:gold)
+    }
+    if(!charge&&!move&&!running&&!z){
+      angryPose(x+Math.sin(time*59)*1.6,y,d,14)
+      return
+    }
+  }
   if(knight&&(charge||move&&move.type!=='jab')){
     ctx.save()
     swordArt()
@@ -1929,7 +2006,8 @@ function drawHero(){
   ctx.globalAlpha=me.immune>0&&Math.sin(time*36)>0 ? .62 : 1
   ctx.shadowBlur=power===1||field||sword.boost?23:5
   ctx.shadowColor=power===1?gold:field||sword.boost?mint:'#ffdbae'
-  fighterFrame(pose,x,y,dir,pose===1?Math.sin(time*4)*2:0)
+  if(anger)angryPose(x,y,dir,pose)
+  else fighterFrame(pose,x,y,dir,pose===1?Math.sin(time*4)*2:0)
   ctx.restore()
   if(power){
     rect(x-48,y-193,96,12,ink,5)
