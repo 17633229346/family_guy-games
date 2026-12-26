@@ -28,6 +28,18 @@ const FORM_NAME=['蓝桥','红桥','紫桥']
 const FORM_COLOR=['#3d7dff','#e23b4a','#9b4dff']
 const FORM_DARK=['#1d3f99','#8d1d2c','#5a2499']
 
+const art={}
+const assets=Object.entries({...Object.fromEntries(Object.entries(level.assets).map(([name,src])=>[name.replace(/\.(png|webp|jpg)$/,''),src])),portrait:fighter.image}).map(async([name,src])=>{
+  const im=art[name]=new Image()
+  im.src=src
+  await im.decode()
+})
+const heroFrames=[
+  [94,7,155,306],[370,20,205,293],[667,80,226,233],[988,6,212,300],
+  [21,325,270,290],[378,330,196,285],[652,332,261,283],[1016,329,189,286],
+  [43,639,256,291],[370,642,224,288],[647,636,269,294],[997,622,185,308],
+  [34,946,263,249],[318,955,305,243],[650,950,273,295],[987,941,218,304]
+]
 const touch=navigator.maxTouchPoints>0
 const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyJ:'jab',KeyU:'punch',KeyI:'kick',KeyO:'step',KeyK:'field',KeyF:kit.counter==='lasso'?'lasso':'tooth',Escape:'pause',KeyP:'pause',Enter:'accept'}
 const heldKeys=new Set(),pointers=new Map(),down=new Map()
@@ -540,135 +552,136 @@ function paint(fill,stroke,w=3){
 function oval(x,y,a,b,f,s,w){ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,PI*2);paint(f,s,w)}
 function rect(x,y,w,h,f){ctx.fillStyle=f;ctx.fillRect(x,y,w,h)}
 function text(v,x,y,size,f='#fff9e8',align='center'){
-  ctx.font='700 '+size+'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif'
+  ctx.font='700 '+size+'px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
   ctx.textAlign=align;ctx.textBaseline='middle'
-  ctx.lineWidth=4;ctx.strokeStyle='#18132b';ctx.strokeText(v,x,y)
+  ctx.lineWidth=3;ctx.strokeStyle='#18132b';ctx.strokeText(v,x,y)
   ctx.fillStyle=f;ctx.fillText(v,x,y)
 }
 function bubble(who,x,y){
-  if(!who.line||who.lineT<=0)return
-  const w=who.line.length*16+24
-  rect(x-w/2,y-18,w,32,'#fff9e8')
-  text(who.line,x,y-2,18,'#18132b')
-}
-function drawFace(x,y,scale,grin){
-  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
-  ctx.fillStyle='#f0c7a4'
-  ctx.beginPath();ctx.ellipse(0,4,13,24,0,0,PI*2);ctx.fill()
-  ctx.fillStyle='#1a1a1a'
-  ctx.beginPath();ctx.ellipse(0,-16,14,13,0,PI,0);ctx.fill()
-  ctx.fillRect(-14,-16,5,16);ctx.fillRect(9,-16,5,16)
-  ctx.beginPath();ctx.ellipse(0,-22,12,8,0,PI,0);ctx.fill()
-  ctx.fillStyle='#2a2118'
-  ctx.fillRect(-10,-8,8,3.2);ctx.fillRect(2,-8,8,3.2)
-  ctx.strokeStyle='#111';ctx.lineWidth=2.2
-  ctx.strokeRect(-12,-6,10,9);ctx.strokeRect(2,-6,10,9)
-  ctx.beginPath();ctx.moveTo(-2,-2);ctx.lineTo(2,-2);ctx.stroke()
-  ctx.fillStyle='#3a2a22'
-  ctx.beginPath();ctx.ellipse(-7,-1,1.8,2.1,0,0,PI*2);ctx.fill()
-  ctx.beginPath();ctx.ellipse(7,-1,1.8,2.1,0,0,PI*2);ctx.fill()
-  ctx.strokeStyle='#8a4a3a';ctx.lineWidth=1.8
+  if(!who||!who.line||who.lineT<=0)return
+  ctx.save()
+  ctx.font='700 22px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
+  const w=max(78,ctx.measureText(who.line).width+28)
+  const h=38
+  const bx=clamp(x,w/2+10,W-w/2-10)
+  const by=clamp(y,h/2+118,H-h/2-8)
+  ctx.fillStyle='#fff9e8'
+  ctx.strokeStyle='#18132b'
+  ctx.lineWidth=3
   ctx.beginPath()
-  if(grin){ctx.arc(0,9,7,.12*PI,.88*PI)}
-  else{ctx.moveTo(-4,11);ctx.lineTo(4,11)}
-  ctx.stroke()
-  if(grin){
-    ctx.fillStyle='#fff'
-    ctx.fillRect(-5,9,10,4)
-  }
+  ctx.roundRect(bx-w/2,by-h/2,w,h,10)
+  ctx.fill();ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(bx-8,by+h/2-1);ctx.lineTo(bx,by+h/2+10);ctx.lineTo(bx+8,by+h/2-1)
+  ctx.closePath();ctx.fill();ctx.stroke()
+  ctx.fillStyle='#18132b'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillText(who.line,bx,by)
   ctx.restore()
+}
+function drawSprite(img,x,y,h,dir=1,flip=false){
+  if(!img||!img.width)return
+  const w=img.width*h/img.height
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale((flip?-dir:dir),1)
+  ctx.drawImage(img,-w/2,-h,w,h)
+  ctx.restore()
+}
+function strokeLine(points,color,width){
+  ctx.beginPath();ctx.moveTo(points[0],points[1])
+  for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1])
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke()
 }
 function drawBoss(){
   const b=boss
   if(!b)return
-  const i=b.bar-1
-  const color=FORM_COLOR[i],dark=FORM_DARK[i]
+  const img=art[['boss-blue','boss-red','boss-purple'][b.bar-1]]
   const x=b.x,y=FLOOR-b.z
-  const s=b.scale*(b.phase==='transform'?1.05:1)
-  ctx.save();ctx.translate(x,y);ctx.scale(b.dir*s,s)
-  if(b.flash>0)ctx.globalAlpha=.7
-  ctx.fillStyle=dark
-  ctx.fillRect(-38,-78,28,78);ctx.fillRect(10,-78,28,78)
-  ctx.fillStyle=color
-  ctx.beginPath();ctx.ellipse(0,-128,62,70,0,0,PI*2);ctx.fill()
-  ctx.fillStyle=dark
-  ctx.beginPath();ctx.ellipse(-58,-150,22,34,0,0,PI*2);ctx.fill()
-  ctx.beginPath();ctx.ellipse(58,-150,22,34,0,0,PI*2);ctx.fill()
-  ctx.fillStyle=color
-  ctx.fillRect(-18,-168,36,28)
-  ctx.fillStyle='#f0c7a4'
-  for(const [ax,ay] of [[-16,-128],[16,-128],[-16,-104],[16,-104],[-16,-82],[16,-82]]){
-    ctx.beginPath();ctx.ellipse(ax,ay,13,10,0,0,PI*2);ctx.fill()
-  }
-  if(b.pose){
-    ctx.strokeStyle='#ffe047';ctx.lineWidth=4
-    ctx.strokeRect(-34,-142,68,74)
-    ctx.fillStyle='#ffe04788'
-    ctx.fillRect(-34,-142,68,74)
-  }
+  const h=(b.bar===3?392:348)*b.scale*(b.phase==='transform'?1.04:1)
+  ctx.save()
+  if(b.flash>0)ctx.globalAlpha=.72
+  drawSprite(img,x,y,h,b.dir)
   ctx.restore()
-  drawFace(x,y-200*s,1.85*s*(b.bar===3?1.05:1),true)
-  bubble(b,x,y-268*s)
-  if(b.pose)text('腹肌弱点',x,y-118*s,16,'#ffe047')
+  if(b.pose){
+    const top=y-h*0.72
+    ctx.strokeStyle='#ffe047';ctx.lineWidth=4
+    ctx.strokeRect(x-46,top,92,h*0.22)
+    text('腹肌弱点',x,top-16,16,'#ffe047')
+  }
 }
 function drawHero(){
   const x=me.x,y=FLOOR-me.z
-  const palette={
-    'lengmian-junman':['#2b2b2b','#f2d2b0'],
-    'qiao-bu-re':['#c45c26','#f0c7a4'],
-    'xiao-cheng-xu':['#3d6dcc','#f0c7a4'],
-    maigei:['#6b3fa0','#f0c7a4']
-  }[run.hero]||['#444','#f0c7a4']
-  ctx.save();ctx.translate(x,y);ctx.scale(me.dir,1)
-  ctx.fillStyle=palette[0]
-  ctx.fillRect(-18,-92,36,64)
-  ctx.fillRect(-16,-30,12,30);ctx.fillRect(4,-30,12,30)
-  ctx.fillStyle=palette[1]
-  ctx.beginPath();ctx.ellipse(0,-112,16,18,0,0,PI*2);ctx.fill()
-  ctx.fillStyle='#222'
-  ctx.fillRect(-14,-126,28,10)
-  if(run.hero==='lengmian-junman'){
-    ctx.strokeStyle='#111';ctx.lineWidth=2
-    ctx.strokeRect(-12,-116,10,7);ctx.strokeRect(2,-116,10,7)
+  const moving=skills&&skills.running
+  const n=moving?4:0
+  if(run.hero==='maigei'&&art.maigei){
+    const s=.68
+    ctx.save();ctx.translate(x,y);ctx.scale(-me.dir*s,s)
+    ctx.drawImage(art.maigei,(n%4)*256,Math.floor(n/4)*256,256,256,-128,-250,256,256)
+    ctx.restore()
+  }else if(run.hero==='lengmian-junman'&&art.hero){
+    const [u,v,w,h]=heroFrames[n]
+    const s=.546
+    ctx.save();ctx.translate(x,y);ctx.scale(me.dir*s,s)
+    ctx.drawImage(art.hero,u,v,w,h,-w/2,-h+7,w,h)
+    ctx.restore()
+  }else{
+    const flower=run.hero==='qiao-bu-re',coat=flower?'#30283b':'#576fdc'
+    const stride=moving?28:12
+    const s=.546
+    ctx.save();ctx.translate(x,y);ctx.scale(me.dir*s,s)
+    for(const side of [-1,1]){
+      const foot=side*(stride+18)
+      strokeLine([side*18,-106,foot,-12],'#18132b',39)
+      strokeLine([side*18,-106,foot,-12],flower?'#657991':'#38304b',31)
+      oval(foot+6,-10,26,12,'#fff9e8','#18132b',4)
+    }
+    oval(0,-139,51,61,coat,'#18132b',5)
+    for(const side of [-1,1]){
+      const dx=side>0?58:-48,dy=-128
+      strokeLine([side*34,-164,dx,dy],'#18132b',34)
+      strokeLine([side*34,-164,dx,dy],coat,25)
+      oval(dx,dy,18,18,'#ffdaa6','#18132b',4)
+    }
+    const [cx,cy,size]=fighter.crop
+    ctx.save();oval(0,-229,62,62,'#fff9e8','#18132b',7);ctx.clip()
+    if(art.portrait)ctx.drawImage(art.portrait,cx,cy,size,size,-62,-291,124,124)
+    ctx.restore();ctx.restore()
   }
-  if(run.hero==='maigei'){
-    ctx.strokeStyle='#ddd';ctx.lineWidth=3
-    ctx.beginPath();ctx.moveTo(18,-78);ctx.lineTo(40,-118);ctx.stroke()
-  }
-  ctx.restore()
   if(skills.tooth){
     oval(skills.tooth.x,FLOOR-skills.tooth.z-40,16,10,'#fff','#18132b',2)
   }
 }
 function drawMinion(e){
   const y=FLOOR-e.z
-  ctx.save();ctx.translate(e.x,y);ctx.scale(e.dir,1)
-  ctx.globalAlpha=e.flash>0?.6:1
-  ctx.fillStyle=e.female?'#d96b8a':'#5b6b7a'
-  ctx.fillRect(-14,-62,28,44)
-  ctx.fillStyle='#f0c7a4'
-  ctx.beginPath();ctx.ellipse(0,-76,12,13,0,0,PI*2);ctx.fill()
-  ctx.fillStyle='#222'
-  if(e.female){ctx.fillRect(-13,-86,26,10);ctx.fillRect(-16,-78,6,16);ctx.fillRect(10,-78,6,16)}
-  else ctx.fillRect(-11,-86,22,8)
-  if(e.carry){
-    ctx.fillStyle=FORM_COLOR[0]
-    ctx.fillRect(12,-50,16,22)
+  const sheet=art.minions
+  if(sheet&&sheet.width){
+    const half=sheet.width/2
+    const sx=e.female?half:0
+    const h=e.kind==='bride'?132:118
+    const w=half*h/sheet.height
+    ctx.save()
+    ctx.translate(e.x,y)
+    ctx.scale(e.dir,1)
+    if(e.flash>0)ctx.globalAlpha=.65
+    ctx.drawImage(sheet,sx,0,half,sheet.height,-w/2,-h,w,h)
+    ctx.restore()
   }
-  ctx.restore()
-  bubble(e,e.x,y-(e.kind==='bride'?168:108))
-  text(e.kind==='bride'?'联姻小兵':e.female?'异性跟班':'跟班',e.x,y-96,12,'#fff9e8')
+  text(e.kind==='bride'?'联姻小兵':e.female?'异性跟班':'跟班',e.x,y-(e.kind==='bride'?142:128),13,'#fff9e8')
 }
 function drawCan(can){
   const y=FLOOR-can.z
-  const tint=FORM_COLOR[boss?boss.bar-1:0]
-  ctx.fillStyle=tint
-  ctx.fillRect(can.x-18,y-52,36,52)
-  ctx.fillStyle='#1a1a1a'
-  ctx.fillRect(can.x-18,y-58,36,10)
-  ctx.fillStyle='#fff9e8'
-  ctx.fillRect(can.x-18,y-40,36,12)
-  text(can.fall?'落下的蛋白粉':'蛋白粉',can.x,y-70,14,'#fff4c8')
+  if(art['protein-can'])drawSprite(art['protein-can'],can.x,y+4,58,1)
+  else{
+    ctx.fillStyle=FORM_COLOR[boss?boss.bar-1:0]
+    ctx.fillRect(can.x-18,y-52,36,52)
+  }
+  text(can.fall?'落下的蛋白粉':'蛋白粉',can.x,y-68,14,'#fff4c8')
+}
+function drawBubbles(){
+  if(boss)bubble(boss,boss.x,FLOOR-boss.z-(boss.bar===3?418:372)*boss.scale)
+  for(const e of foes)bubble(e,e.x,FLOOR-e.z-168)
+  if(bride&&bride.hp>0)bubble(bride,bride.x,FLOOR-bride.z-188)
 }
 function drawBridge(){
   const i=(boss?.bar||1)-1
@@ -763,6 +776,7 @@ function frame(){
   if(boss)drawBoss()
   if(bride&&bride.hp>0)drawMinion(bride)
   drawHero()
+  drawBubbles()
   for(const s of shots){
     ctx.fillStyle='#444'
     ctx.fillRect(s.x-16,FLOOR-s.z-10,32,16)
@@ -857,7 +871,12 @@ function loop(now){
 }
 
 resetFight()
-for(const name of ['me','boss','foes','cans','shots','mode','paused','train','marriage','bride','skills','resetFight','tickWorld','frame','press','living','startMarriage','hitBoss','beginForm','makeMinion','makeCan','endMarriage','clock','MINION_HP','MINION_ATK','BARS']){
+for(const name of ['me','boss','foes','cans','shots','mode','paused','train','marriage','bride','skills','resetFight','tickWorld','frame','press','living','startMarriage','hitBoss','beginForm','makeMinion','makeCan','endMarriage','clock','MINION_HP','MINION_ATK','BARS','art']){
   Object.defineProperty(window,name,{configurable:true,get:()=>eval(name),set:value=>{eval(name+'=value')}})
 }
-onresize=resize;resize();frame();requestAnimationFrame(loop)
+Promise.all(assets).then(()=>{
+  onresize=resize;resize();frame();requestAnimationFrame(loop)
+}).catch(err=>{
+  console.error(err)
+  onresize=resize;resize();frame();requestAnimationFrame(loop)
+})
